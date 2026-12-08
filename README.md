@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/banner.svg" alt="findex web UI" width="100%"></p>
 
-<p align="center">[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Language](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white) ![Status: alpha](https://img.shields.io/badge/status-alpha-orange) [![Docs](https://img.shields.io/badge/docs-findex-search.github.io-2563eb)](https://findex-search.github.io) ![AI-assisted](https://img.shields.io/badge/AI--assisted-yes-8b5cf6)</p>
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a> <img src="https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white" alt="Language"> <img src="https://img.shields.io/badge/status-alpha-orange" alt="Status: alpha"> <a href="https://findex-search.github.io"><img src="https://img.shields.io/badge/docs-findex-search.github.io-2563eb" alt="Docs"></a> <img src="https://img.shields.io/badge/AI--assisted-yes-8b5cf6" alt="AI-assisted"></p>
 
 # findex web UI
 
