@@ -1,0 +1,34 @@
+# findex-web: serves the static UI and forwards the API to the core server, so the browser sees
+# one origin (the session cookie keeps working) and the core serves no UI at all.
+#
+# FINDEX_CORE        core server address, e.g. findex-core:8480 (default)
+# FINDEX_WEB_ADDRESS listen address / site name (default :8080; use a host name for automatic HTTPS)
+# FINDEX_WEB_ROOT    folder with the built UI (default /srv)
+#
+# The core checks the Host header: list this site's host name in the core's FINDEX_ALLOWED_HOSTS.
+{
+	admin off
+}
+
+{$FINDEX_WEB_ADDRESS::8080} {
+	encode zstd gzip
+
+	# API, Agent sync (WebSocket) and MCP go to the core.
+	handle /api/* {
+		reverse_proxy {$FINDEX_CORE:findex-core:8480}
+	}
+	handle /mcp {
+		reverse_proxy {$FINDEX_CORE:findex-core:8480}
+	}
+
+	handle {
+		root * {$FINDEX_WEB_ROOT:/srv}
+		file_server
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			-Server
+		}
+	}
+}

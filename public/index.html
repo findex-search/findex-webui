@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>findex</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <form id="login" hidden>
+      <h1>findex</h1>
+      <label>User <input id="user" autocomplete="username" required /></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+      <button type="submit">Log in</button>
+      <p id="login-error" role="alert"></p>
+    </form>
+
+    <main id="search" hidden>
+      <header>
+        <input id="q" type="search" placeholder="Search files and folders on all your devices  ( / )" autocomplete="off" spellcheck="false" aria-label="Search" />
+        <span id="status" aria-live="polite"></span>
+        <button id="modules-button" type="button" hidden>Modules</button>
+        <button id="logout" type="button">Log out</button>
+      </header>
+      <section id="modules" hidden></section>
+      <table id="results">
+        <thead>
+          <tr>
+            <th data-sort="name" aria-sort="ascending">Name</th>
+            <th>Path</th>
+            <th>Device</th>
+            <th data-sort="size" class="size">Size</th>
+            <th data-sort="date_modified" class="date">Date modified</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <button id="more" type="button" hidden>Load more</button>
+      <p id="user-line" class="muted"></p>
+    </main>
+  </body>
+</html>

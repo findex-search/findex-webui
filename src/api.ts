@@ -1,0 +1,170 @@
+// Typed access to the core server's HTTP API (same origin, through the web container's proxy).
+
+export type Sort = "name" | "size" | "date_modified";
+
+/** One Result, as `GET /api/v1/search` returns it. */
+export interface SearchHit {
+  device: string;
+  parent_path: string;
+  name: string;
+  folder: boolean;
+  size: number | null;
+  date_modified_ns: number | null;
+  availability: "online" | "offline";
+}
+
+export interface SearchResponse {
+  total: number;
+  results: SearchHit[];
+}
+
+export interface SearchRequest {
+  query: string;
+  sort: Sort;
+  descending: boolean;
+  offset: number;
+  count: number;
+}
+
+/** The session expired or never existed: the UI shows the login form. */
+export class UnauthorizedError extends Error {
+  constructor() {
+    super("not logged in");
+    this.name = "UnauthorizedError";
+  }
+}
+
+function isSearchResponse(v: unknown): v is SearchResponse {
+  if (typeof v !== "object" || v === null) return false;
+  const r = v as Record<string, unknown>;
+  return typeof r.total === "number" && Array.isArray(r.results);
+}
+
+/** Query string for a search request (exported for tests). */
+export function searchParams(req: SearchRequest): URLSearchParams {
+  return new URLSearchParams({
+    q: req.query,
+    sort: req.sort,
+    desc: req.descending ? "1" : "0",
+    offset: String(req.offset),
+    count: String(req.count),
+  });
+}
+
+export async function search(req: SearchRequest, signal: AbortSignal): Promise<SearchResponse> {
+  const res = await fetch(`/api/v1/search?${searchParams(req).toString()}`, {
+    credentials: "same-origin",
+    signal,
+  });
+  if (res.status === 401) throw new UnauthorizedError();
+  if (!res.ok) throw new Error(`search failed: HTTP ${String(res.status)}`);
+  const body: unknown = await res.json();
+  if (!isSearchResponse(body)) throw new Error("search failed: unexpected response");
+  return body;
+}
+
+export async function login(user: string, password: string): Promise<boolean> {
+  const res = await fetch("/api/v1/login", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user, password }),
+  });
+  return res.status === 204;
+}
+
+export async function logout(): Promise<void> {
+  await fetch("/api/v1/logout", { method: "POST", credentials: "same-origin" });
+}
+
+/** The logged-in User; `admin` means the Modules page is offered. */
+export interface Me {
+  user: string;
+  admin: boolean;
+}
+
+export async function me(): Promise<Me | null> {
+  const res = await fetch("/api/v1/me", { credentials: "same-origin" });
+  if (res.status === 401) throw new UnauthorizedError();
+  if (!res.ok) return null;
+  const body = (await res.json()) as Partial<Me>;
+  return typeof body.user === "string" ? { user: body.user, admin: body.admin === true } : null;
+}
+
+export type SettingKind =
+  | { type: "boolean" }
+  | { type: "integer"; min: number; max: number }
+  | { type: "text" | "secret"; max_length: number; required: boolean }
+  | { type: "choice"; choices: { value: string; label: string }[] };
+
+export interface ModuleSetting {
+  key: string;
+  label: string;
+  help: string;
+  kind: SettingKind;
+  default: string;
+  group: string;
+  enabled_when: string | null;
+  /** `null` for secrets: write-only. */
+  value: string | null;
+}
+
+export interface ModuleInfo {
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  link: string;
+  enabled: boolean;
+  permissions: string[];
+  unapproved: string[];
+  http_routes: string[];
+  settings: ModuleSetting[];
+}
+
+export interface FieldError {
+  key: string;
+  message: string;
+}
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+function checked(res: Response): Response {
+  if (res.status === 401) throw new UnauthorizedError();
+  if (res.status === 403) throw new Error("only admins can manage Modules");
+  return res;
+}
+
+export async function modules(): Promise<ModuleInfo[]> {
+  const res = checked(await fetch("/api/v1/modules", { credentials: "same-origin" }));
+  if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+  return ((await res.json()) as { modules: ModuleInfo[] }).modules;
+}
+
+export async function setEnabled(name: string, on: boolean): Promise<ModuleInfo> {
+  const res = checked(
+    await fetch(`/api/v1/modules/${encodeURIComponent(name)}/${on ? "enable" : "disable"}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: JSON_HEADERS,
+      body: "{}",
+    }),
+  );
+  if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+  return (await res.json()) as ModuleInfo;
+}
+
+/** Saves Settings; returns the field errors (empty when saved). */
+export async function saveSettings(name: string, values: Record<string, string>): Promise<FieldError[]> {
+  const res = checked(
+    await fetch(`/api/v1/modules/${encodeURIComponent(name)}/settings`, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(values),
+    }),
+  );
+  if (res.status === 422) return ((await res.json()) as { errors: FieldError[] }).errors;
+  if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+  return [];
+}
