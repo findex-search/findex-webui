@@ -141,10 +141,14 @@ tr.offline .icon { opacity: 0.5; }
   padding: 8px 0;
 }
 #sidebar h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 4px 12px 6px; }
-#filters { list-style: none; margin: 0; padding: 0; }
-#filters li { padding: 3px 12px; cursor: pointer; }
-#filters li:hover { background: var(--hover); }
-#filters li.active { background: var(--accent); color: #fff; }
+#filters, #bookmarks { list-style: none; margin: 0 0 8px; padding: 0; }
+#filters li, #bookmarks li { display: flex; align-items: center; padding: 3px 12px; cursor: pointer; }
+#filters li span, #bookmarks li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#filters li:hover, #bookmarks li:hover { background: var(--hover); }
+#filters li.active, #bookmarks li.active { background: var(--accent); color: #fff; }
+#sidebar li.add { color: var(--muted); font-size: 13px; }
+#sidebar li .remove { visibility: hidden; border: 0; background: none; padding: 0 4px; color: inherit; line-height: 1; }
+#sidebar li:hover .remove, #sidebar li:focus-within .remove { visibility: visible; }
 #locations { list-style: none; margin: 0; padding: 0; }
 #locations li { padding: 3px 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #locations li.root { padding-left: 26px; font-size: 13px; }

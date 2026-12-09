@@ -10,6 +10,7 @@ import { COLUMNS, loadVisible, saveVisible, toggle } from "./columns";
 import { formatDate, formatSize, fullPath, nextSort, statusText, volumePath, type SortState } from "./format";
 import { loadView, saveView, tile, type View } from "./views";
 import { locationTree, renderLocations } from "./locations";
+import * as prefs from "./prefs";
 
 /** Quick Filters in the sidebar, as in the Everything app; each prepends a macro or modifier. */
 const FILTERS: readonly (readonly [string, string])[] = [
@@ -75,6 +76,8 @@ export class App {
   /** The Folders pane's choice (`device:` / `location:`), or "". */
   private location = "";
   private locations: ReturnType<typeof locationTree> = [];
+  private bookmarks: prefs.Bookmark[] = [];
+  private userFilters: prefs.UserFilter[] = [];
   private sort: SortState = { sort: "name", descending: false };
   private loaded = 0;
   private inFlight: AbortController | null = null;
@@ -138,6 +141,7 @@ export class App {
     void this.run(false);
     void this.loadMe();
     void this.loadLocations();
+    void this.loadPrefs();
   }
 
   /** Fills the Folders pane from Sources (quietly empty when it can't load). */
@@ -147,10 +151,60 @@ export class App {
     this.renderLocationList();
   }
 
+  /** Bookmarks and user Filters from the Server (quietly none when they can't load). */
+  private async loadPrefs(): Promise<void> {
+    this.bookmarks = await prefs.loadBookmarks().catch(() => []);
+    this.userFilters = await prefs.loadFilters().catch(() => []);
+    this.renderFilters();
+    this.renderBookmarks();
+  }
+
+  private savePrefs(what: Promise<void>): void {
+    what.catch((e: unknown) => {
+      this.status.classList.add("error");
+      this.status.textContent = e instanceof Error ? e.message : "saving failed";
+    });
+  }
+
+  private renderBookmarks(): void {
+    const typed = this.input.value.trim();
+    const items = this.bookmarks.map((b, i) =>
+      prefs.sidebarItem(
+        `★ ${b.name}`,
+        [b.filter, b.location, b.query].filter((p) => p !== "").join(" ") || "Everything",
+        b.query === typed && b.filter === this.filter && b.location === this.location,
+        () => {
+          this.input.value = b.query;
+          this.filter = b.filter;
+          this.location = b.location;
+          this.renderFilters();
+          this.renderLocationList();
+          this.renderBookmarks();
+          void this.run(false);
+        },
+        () => {
+          this.bookmarks.splice(i, 1);
+          this.renderBookmarks();
+          this.savePrefs(prefs.saveBookmarks(this.bookmarks));
+        },
+      ),
+    );
+    const add = prefs.sidebarItem("＋ Bookmark this search", "Save the current search", false, () => {
+      const name = window.prompt("Bookmark name", typed || "Everything")?.trim();
+      if (!name) return;
+      this.bookmarks.push({ name, query: typed, filter: this.filter, location: this.location });
+      this.renderBookmarks();
+      this.savePrefs(prefs.saveBookmarks(this.bookmarks));
+    });
+    add.classList.add("add");
+    byId("bookmarks", HTMLUListElement).replaceChildren(...items, add);
+  }
+
   private renderLocationList(): void {
     renderLocations(byId("locations", HTMLUListElement), this.locations, this.location, (fragment) => {
       this.location = fragment;
       this.renderLocationList();
+      this.renderBookmarks();
       void this.run(false);
     });
   }
@@ -280,21 +334,34 @@ export class App {
   }
 
   private renderFilters(): void {
-    const list = byId("filters", HTMLUListElement);
-    list.replaceChildren(
-      ...FILTERS.map(([label, prefix]) => {
-        const li = el("li", label, prefix === this.filter ? "active" : "");
-        li.tabIndex = 0;
-        const pick = (): void => {
-          this.filter = prefix;
-          this.renderFilters();
-          void this.run(false);
-        };
-        li.addEventListener("click", pick);
-        li.addEventListener("keydown", (e) => { if (e.key === "Enter") pick(); });
-        return li;
+    const pick = (prefix: string) => (): void => {
+      this.filter = prefix;
+      this.renderFilters();
+      this.renderBookmarks();
+      void this.run(false);
+    };
+    const builtIn = FILTERS.map(([label, prefix]) =>
+      prefs.sidebarItem(label, prefix || "Everything", prefix === this.filter, pick(prefix)),
+    );
+    const own = this.userFilters.map((f, i) =>
+      prefs.sidebarItem(f.name, f.search, f.search === this.filter, pick(f.search), () => {
+        this.userFilters.splice(i, 1);
+        if (this.filter === f.search) pick("")();
+        else this.renderFilters();
+        this.savePrefs(prefs.saveFilters(this.userFilters));
       }),
     );
+    const add = prefs.sidebarItem("＋ New filter…", "Add a Filter of your own", false, () => {
+      const name = window.prompt("Filter name")?.trim();
+      if (!name) return;
+      const search = window.prompt(`Search for "${name}" (for example ext:psd;ai or size:>1gb)`)?.trim();
+      if (!search) return;
+      this.userFilters.push({ name, search });
+      this.renderFilters();
+      this.savePrefs(prefs.saveFilters(this.userFilters));
+    });
+    add.classList.add("add");
+    byId("filters", HTMLUListElement).replaceChildren(...builtIn, ...own, add);
   }
 
   /** Next page when scrolled to the end; then offers "Load all" for a few seconds. */
@@ -334,6 +401,7 @@ export class App {
     const typed = this.input.value.trim();
     // The sidebar Filter narrows the typed Query (AND is the loosest operator).
     const query = `${this.filter} ${this.location} ${typed}`.trim();
+    if (!append) this.renderBookmarks();
     this.inFlight?.abort();
     const ctl = new AbortController();
     this.inFlight = ctl;
