@@ -208,3 +208,4 @@ code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 #home { display: flex; align-items: center; gap: 8px; flex: none; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: 0.2px; }
 #home:hover span { color: var(--accent); }
 @media (max-width: 700px) { #home span { display: none; } }
+.dot.standby { background: #16a34a; opacity: 0.45; }

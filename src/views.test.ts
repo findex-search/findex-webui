@@ -81,6 +81,7 @@ describe("device state", () => {
     expect(stateText("sending", 53_000_000)).toBe("Sending files (53 Mbit/s)");
     expect(stateText("syncing", null)).toBe("Syncing");
     expect(stateText("offline", null)).toBe("Offline");
+    expect(stateText("standby", null)).toBe("Standby");
     expect(bitrate(800_000)).toBe("800 kbit/s");
   });
 });

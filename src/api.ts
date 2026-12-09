@@ -264,8 +264,9 @@ export interface SourceDevice {
   name: string;
   owner: string;
   availability: "online" | "offline";
-  /** What it's doing now: offline, online (idle), syncing, sending (a file, at rate_bps). */
-  state: "offline" | "online" | "syncing" | "sending";
+  /** What it's doing now: offline, standby (checked in recently, not connected), online (idle),
+   *  syncing, sending (a file, at rate_bps). */
+  state: "offline" | "standby" | "online" | "syncing" | "sending";
   rate_bps: number | null;
   revoked: boolean;
   created_ns: number;

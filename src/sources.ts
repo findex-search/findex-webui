@@ -201,6 +201,8 @@ export function stateText(state: api.SourceDevice["state"], bps: number | null):
       return "Syncing";
     case "online":
       return "Online";
+    case "standby":
+      return "Standby";
     default:
       return "Offline";
   }
