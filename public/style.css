@@ -90,7 +90,8 @@ td.path, td.device, td.date, td.ext, td.type { color: var(--muted); }
 .icon { margin-right: 6px; }
 tr.offline td { color: var(--offline); }
 tr.offline .icon { opacity: 0.5; }
-#more { display: block; margin: 12px auto 24px; }
+#sentinel { height: 1px; }
+#more { display: flex; justify-content: center; margin: 12px auto 24px; }
 @media (max-width: 700px) {
   #selected, #user-line, #sidebar { display: none; }
   th.path, td.path, th.device, td.device, th.ext, td.ext, th.type, td.type { display: none; }

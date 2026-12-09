@@ -23,6 +23,10 @@ const FILTERS: readonly (readonly [string, string])[] = [
 ];
 
 const PAGE = 200;
+/** Page size while loading everything (the Server's largest). */
+const ALL_PAGE = 1000;
+/** How long the "Load all" button stays after a page loaded by scrolling. */
+const LOAD_ALL_SHOWN_MS = 5000;
 const TYPING_DELAY_MS = 150;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] {
@@ -46,7 +50,12 @@ export class App {
   private readonly status = byId("status", HTMLElement);
   private readonly selected = byId("selected", HTMLElement);
   private readonly totalSize = byId("total-size", HTMLElement);
-  private readonly more = byId("more", HTMLButtonElement);
+  private readonly more = byId("more", HTMLElement);
+  private readonly loadAllButton = byId("load-all", HTMLButtonElement);
+  private total = 0;
+  private loading = false;
+  private loadingAll = false;
+  private hideMore: ReturnType<typeof setTimeout> | undefined;
   private readonly settingsButton = byId("settings-button", HTMLButtonElement);
   private readonly settingsRoot = byId("settings", HTMLElement);
   private readonly modulesRoot = byId("modules", HTMLElement);
@@ -73,7 +82,11 @@ export class App {
       void this.submitLogin();
     });
     this.input.addEventListener("input", () => { this.searchSoon(); });
-    this.more.addEventListener("click", () => void this.run(true));
+    this.loadAllButton.addEventListener("click", () => void this.loadAll());
+    // Reaching the end of the list loads the next page.
+    new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void this.loadNext();
+    }, { rootMargin: "400px" }).observe(byId("sentinel", HTMLElement));
     byId("logout", HTMLButtonElement).addEventListener("click", () => void this.signOut());
     this.settingsButton.addEventListener("click", () => { this.toggleSettings(); });
     this.input.addEventListener("focus", () => { this.toggleSettings(false); });
@@ -247,8 +260,40 @@ export class App {
     );
   }
 
-  /** Runs the current query; `append` loads the next page. Older requests are cancelled. */
-  private async run(append: boolean): Promise<void> {
+  /** Next page when scrolled to the end; then offers "Load all" for a few seconds. */
+  private async loadNext(): Promise<void> {
+    if (this.loading || this.loadingAll || this.loaded === 0 || this.loaded >= this.total) return;
+    if (!this.settingsRoot.hidden) return;
+    await this.run(true);
+    if (this.loaded >= this.total) return;
+    this.loadAllButton.textContent = `Load all (${(this.total - this.loaded).toLocaleString()} more)`;
+    this.more.hidden = false;
+    clearTimeout(this.hideMore);
+    this.hideMore = setTimeout(() => { if (!this.loadingAll) this.more.hidden = true; }, LOAD_ALL_SHOWN_MS);
+  }
+
+  /** Loads every remaining Result, a large page at a time; a new search stops it. */
+  private async loadAll(): Promise<void> {
+    if (this.loadingAll) return;
+    this.loadingAll = true;
+    clearTimeout(this.hideMore);
+    this.loadAllButton.disabled = true;
+    try {
+      while (this.loaded < this.total) {
+        this.loadAllButton.textContent = `Loading… ${this.loaded.toLocaleString()} of ${this.total.toLocaleString()}`;
+        const before = this.loaded;
+        if (!(await this.run(true, ALL_PAGE)) || this.loaded === before) break;
+      }
+    } finally {
+      this.loadingAll = false;
+      this.loadAllButton.disabled = false;
+      this.more.hidden = true;
+    }
+  }
+
+  /** Runs the current query; `append` loads the next page. Older requests are cancelled.
+   * Returns false when it failed or was replaced by a newer one. */
+  private async run(append: boolean, count = PAGE): Promise<boolean> {
     const typed = this.input.value.trim();
     // The sidebar Filter narrows the typed Query (AND is the loosest operator).
     const query = `${this.filter} ${typed}`.trim();
@@ -257,8 +302,14 @@ export class App {
     this.inFlight = ctl;
     const offset = append ? this.loaded : 0;
     const started = performance.now();
+    this.loading = true;
+    if (!append) {
+      this.more.hidden = true;
+      this.loadingAll = false;
+    }
     try {
-      const res = await api.search({ query, ...this.sort, offset, count: PAGE }, ctl.signal);
+      const res = await api.search({ query, ...this.sort, offset, count }, ctl.signal);
+      if (ctl.signal.aborted) return false;
       if (!append) {
         this.rows.replaceChildren();
         this.grid.replaceChildren();
@@ -289,18 +340,22 @@ export class App {
         this.totalSize.textContent = "";
       }
       this.status.title = `${String(ms)} ms`;
-      this.more.hidden = this.loaded >= res.total;
+      this.total = res.total;
+      return true;
     } catch (e) {
-      if (ctl.signal.aborted) return;
+      if (ctl.signal.aborted) return false;
       if (e instanceof api.UnauthorizedError) {
         this.showLogin();
-        return;
+        return false;
       }
       this.rows.replaceChildren();
       this.totalSize.textContent = "";
       this.more.hidden = true;
       this.status.classList.add("error");
       this.status.textContent = e instanceof Error ? e.message : "search failed";
+      return false;
+    } finally {
+      if (this.inFlight === ctl) this.loading = false;
     }
   }
 
