@@ -72,7 +72,8 @@ export class App {
     this.loginView.hidden = true;
     this.searchView.hidden = false;
     this.input.focus();
-    if (this.input.value.trim() !== "") void this.run(false);
+    // An empty query lists everything, like the Everything app.
+    void this.run(false);
     void this.loadMe();
   }
 
@@ -129,12 +130,6 @@ export class App {
   private async run(append: boolean): Promise<void> {
     const query = this.input.value.trim();
     this.inFlight?.abort();
-    if (query === "") {
-      this.rows.replaceChildren();
-      this.status.textContent = "";
-      this.more.hidden = true;
-      return;
-    }
     const ctl = new AbortController();
     this.inFlight = ctl;
     const offset = append ? this.loaded : 0;
