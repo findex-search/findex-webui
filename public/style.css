@@ -160,3 +160,4 @@ tr.offline .icon { opacity: 0.5; }
 #help td, #help th { white-space: normal; vertical-align: top; padding: 3px 8px; }
 #help th { position: static; padding-top: 12px; }
 code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.hidden-volume > :not(label) { opacity: 0.5; text-decoration: line-through; }

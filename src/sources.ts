@@ -24,7 +24,9 @@ export class SourcesView {
     try {
       const { admin, devices } = await api.sources();
       const intro = admin ? "All Devices of all Users." : "Your Devices.";
-      this.root.replaceChildren(el("p", `${intro} Disk details (model, serial, free space, health) come once the Agents report them.`, "muted"));
+      this.root.replaceChildren(
+        el("p", `${intro} "In search" hides a Volume from everyone's search; its Entries stay. What gets indexed is chosen on the Device itself (the Android app's Sync tab, the Agent's command line). Disk details (model, serial, free space, health) come once the Agents report them.`, "muted"),
+      );
       if (devices.length === 0) this.root.append(el("p", "No Devices enrolled yet.", "muted"));
       const tree = el("ul", "", "tree");
       for (const d of devices) tree.append(this.device(d, admin));
@@ -56,12 +58,34 @@ export class SourcesView {
     details.append(summary);
     const vols = el("ul");
     for (const v of d.volumes) {
-      const row = el("li", "", "volume");
+      const row = el("li", "", v.hidden ? "volume hidden-volume" : "volume");
+      const toggle = el("label", "", "pill");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = !v.hidden;
+      box.addEventListener("change", () => {
+        box.disabled = true;
+        api
+          .setVolumeHidden(d.id, v.volume_id, !box.checked)
+          .then(() => {
+            row.classList.toggle("hidden-volume", !box.checked);
+          })
+          .catch((e: unknown) => {
+            box.checked = !box.checked;
+            if (e instanceof api.UnauthorizedError) this.onUnauthorized();
+            else window.alert(e instanceof Error ? e.message : "failed");
+          })
+          .finally(() => {
+            box.disabled = false;
+          });
+      });
+      toggle.append(box, el("span", " In search"));
       row.append(
         el("span", "💽", "icon"),
         el("span", v.mount_point || `Volume ${String(v.volume_id)}`, "mono"),
         ...(v.filesystem ? [el("span", v.filesystem, "pill")] : []),
         el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
+        toggle,
       );
       vols.append(row);
     }

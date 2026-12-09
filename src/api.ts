@@ -202,6 +202,8 @@ export interface SourceVolume {
   items: number;
   folders: number;
   size: number;
+  /** Hidden from search (still indexed by its Agent). */
+  hidden: boolean;
 }
 
 /** A Device with its owner and Volumes (`GET /api/v1/sources`). */
@@ -221,4 +223,16 @@ export async function sources(): Promise<{ admin: boolean; devices: SourceDevice
   if (res.status === 401) throw new UnauthorizedError();
   if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
   return (await res.json()) as { admin: boolean; devices: SourceDevice[] };
+}
+
+/** Hides a Volume from search or shows it again (owner or admin). */
+export async function setVolumeHidden(deviceId: number, volumeId: number, hidden: boolean): Promise<void> {
+  const res = await fetch("/api/v1/sources/hidden", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ device_id: deviceId, volume_id: volumeId, hidden }),
+  });
+  if (res.status === 401) throw new UnauthorizedError();
+  if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
 }
