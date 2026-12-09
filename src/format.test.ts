@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { searchParams, type SearchHit } from "./api";
-import { formatDate, formatSize, fullPath, nextSort } from "./format";
+import { formatDate, formatSize, fullPath, nextSort, statusText } from "./format";
 
 const hit = (parent_path: string, name: string): SearchHit => ({
   device: "pc",
@@ -52,5 +52,21 @@ describe("searchParams", () => {
   it("encodes the request for the API", () => {
     const p = searchParams({ query: "a & b", sort: "size", descending: true, offset: 100, count: 50 });
     expect(p.toString()).toBe("q=a+%26+b&sort=size&desc=1&offset=100&count=50");
+  });
+});
+
+describe("statusText", () => {
+  const all = { items: 3_000, folders: 500, size: 1024 ** 4 };
+  it("shows matches against the whole index for a query", () => {
+    expect(statusText("jpg", { items: 12, folders: 1, size: 1536 }, all)).toEqual({
+      count: `12 items (1 folder, 11 files) of ${(3000).toLocaleString()}`,
+      size: "Size: 1.5 KB of 1.0 TB",
+    });
+  });
+  it("shows only the totals without a query", () => {
+    expect(statusText("", { items: 1, folders: 0, size: 0 }, all)).toEqual({
+      count: "1 item (0 folders, 1 file)",
+      size: "Size: 0 B",
+    });
   });
 });

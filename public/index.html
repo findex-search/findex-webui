@@ -19,7 +19,6 @@
     <main id="search" hidden>
       <header>
         <input id="q" type="search" placeholder="Search files and folders on all your devices  ( / )" autocomplete="off" spellcheck="false" aria-label="Search" />
-        <span id="status" aria-live="polite"></span>
         <button id="modules-button" type="button" hidden>Modules</button>
         <button id="logout" type="button">Log out</button>
       </header>
@@ -37,7 +36,12 @@
         <tbody id="rows"></tbody>
       </table>
       <button id="more" type="button" hidden>Load more</button>
-      <p id="user-line" class="muted"></p>
+      <footer id="statusbar">
+        <span id="status" aria-live="polite"></span>
+        <span id="selected"></span>
+        <span id="total-size"></span>
+        <span id="user-line"></span>
+      </footer>
     </main>
   </body>
 </html>

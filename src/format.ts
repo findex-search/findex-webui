@@ -1,6 +1,6 @@
 // Pure display helpers (unit-tested in format.test.ts).
 
-import type { SearchHit, Sort } from "./api";
+import type { Counts, SearchHit, Sort } from "./api";
 
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"] as const;
 
@@ -41,4 +41,24 @@ export interface SortState {
 export function nextSort(current: SortState, clicked: Sort): SortState {
   if (current.sort === clicked) return { sort: clicked, descending: !current.descending };
   return { sort: clicked, descending: clicked !== "name" };
+}
+
+const plural = (n: number, one: string, many: string): string =>
+  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** Status bar texts, like the Everything app's: matches (with Folder/File split) against the
+ *  whole index when a query narrows it, and their summed size. */
+export function statusText(
+  query: string,
+  matched: Counts,
+  indexed: Counts | undefined,
+): { count: string; size: string } {
+  const files = matched.items - matched.folders;
+  let count = `${plural(matched.items, "item", "items")} (${plural(matched.folders, "folder", "folders")}, ${plural(files, "file", "files")})`;
+  let size = `Size: ${formatSize(matched.size, false) || "0 B"}`;
+  if (query !== "" && indexed) {
+    count += ` of ${indexed.items.toLocaleString()}`;
+    size += ` of ${formatSize(indexed.size, false) || "0 B"}`;
+  }
+  return { count, size };
 }

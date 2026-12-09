@@ -5,7 +5,7 @@ import debounce from "lodash-es/debounce";
 
 import * as api from "./api";
 import { ModulesView } from "./modules";
-import { formatDate, formatSize, fullPath, nextSort, type SortState } from "./format";
+import { formatDate, formatSize, fullPath, nextSort, statusText, type SortState } from "./format";
 
 const PAGE = 200;
 const TYPING_DELAY_MS = 150;
@@ -29,6 +29,8 @@ export class App {
   private readonly input = byId("q", HTMLInputElement);
   private readonly rows = byId("rows", HTMLTableSectionElement);
   private readonly status = byId("status", HTMLElement);
+  private readonly selected = byId("selected", HTMLElement);
+  private readonly totalSize = byId("total-size", HTMLElement);
   private readonly more = byId("more", HTMLButtonElement);
   private readonly modulesButton = byId("modules-button", HTMLButtonElement);
   private readonly modulesRoot = byId("modules", HTMLElement);
@@ -140,13 +142,35 @@ export class App {
       this.rows.append(...res.results.map((hit) => this.row(hit)));
       this.loaded = offset + res.results.length;
       const ms = Math.round(performance.now() - started);
-      this.status.textContent = `${res.total.toLocaleString()} results · ${String(ms)} ms`;
+      if (!append) this.selected.textContent = "";
+      if (res.matched) {
+        const text = statusText(query, res.matched, res.indexed);
+        this.status.textContent = text.count;
+        this.totalSize.textContent = text.size;
+      } else {
+        this.status.textContent = `${res.total.toLocaleString()} results`;
+        this.totalSize.textContent = "";
+      }
+      this.status.title = `${String(ms)} ms`;
       this.more.hidden = this.loaded >= res.total;
     } catch (e) {
       if (ctl.signal.aborted) return;
       if (e instanceof api.UnauthorizedError) this.showLogin();
       else this.status.textContent = e instanceof Error ? e.message : "search failed";
     }
+  }
+
+  /** Highlights a Result and shows its details in the status bar, like the Everything app. */
+  private select(tr: HTMLTableRowElement, hit: api.SearchHit): void {
+    for (const r of this.rows.querySelectorAll("tr.selected")) r.classList.remove("selected");
+    tr.classList.add("selected");
+    const parts = [
+      hit.folder ? "" : `Size: ${formatSize(hit.size, false)}`,
+      hit.date_modified_ns === null ? "" : `Date modified: ${formatDate(hit.date_modified_ns)}`,
+      `Path: ${hit.parent_path}`,
+      `Device: ${hit.device}`,
+    ];
+    this.selected.textContent = parts.filter((p) => p !== "").join("  |  ");
   }
 
   private row(hit: api.SearchHit): HTMLTableRowElement {
@@ -156,6 +180,7 @@ export class App {
     name.append(el("span", hit.folder ? "📁" : "📄", "icon"), el("span", hit.name));
     const path = el("td", fullPath(hit), "path");
     path.title = fullPath(hit);
+    tr.addEventListener("click", () => { this.select(tr, hit); });
     tr.append(
       name,
       path,

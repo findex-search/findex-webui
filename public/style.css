@@ -50,7 +50,26 @@ header {
   border-bottom: 1px solid var(--line);
 }
 #q { flex: 1; font-size: 16px; }
-#status { color: var(--muted); white-space: nowrap; }
+/* Status bar, like the Everything app's: counts, the selected Result, total size, user. */
+#search { padding-bottom: 32px; }
+#statusbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 0;
+  padding: 4px 8px;
+  background: var(--hover);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+#statusbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; }
+#statusbar span:not(:empty) + span:not(:empty) { border-left: 1px solid var(--line); }
+#selected { flex: 1; }
+tbody tr.selected, tbody tr.selected:hover { background: var(--accent); color: #fff; }
+tbody tr.selected td { color: #fff; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th, td { padding: 4px 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 th { position: sticky; top: 53px; background: var(--bg); border-bottom: 1px solid var(--line); font-weight: 600; user-select: none; }
@@ -69,6 +88,7 @@ tr.offline td { color: var(--offline); }
 tr.offline .icon { opacity: 0.5; }
 #more { display: block; margin: 12px auto 24px; }
 @media (max-width: 700px) {
+  #selected, #user-line { display: none; }
   th:nth-child(2), td.path, th:nth-child(3), td.device { display: none; }
   th:nth-child(1) { width: 60%; }
 }
@@ -84,4 +104,3 @@ tr.offline .icon { opacity: 0.5; }
 .settings label { display: grid; grid-template-columns: 180px 1fr; gap: 8px; align-items: center; margin-top: 8px; }
 .settings textarea, .settings select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
 .error { color: #dc2626; }
-#user-line { text-align: center; }

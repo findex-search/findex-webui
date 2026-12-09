@@ -13,9 +13,20 @@ export interface SearchHit {
   availability: "online" | "offline";
 }
 
+/** Item, Folder and size totals (`size` in bytes, Files only). */
+export interface Counts {
+  items: number;
+  folders: number;
+  size: number;
+}
+
 export interface SearchResponse {
   total: number;
   results: SearchHit[];
+  /** Totals over all matches (older servers omit them). */
+  matched?: Counts;
+  /** Totals over everything the caller may search. */
+  indexed?: Counts;
 }
 
 export interface SearchRequest {
