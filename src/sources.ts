@@ -45,13 +45,13 @@ export class SourcesView {
     const items = d.volumes.reduce((a, v) => a + v.items, 0);
     const size = d.volumes.reduce((a, v) => a + v.size, 0);
     summary.append(
-      el("span", "", `dot ${d.availability}`),
+      el("span", "", `dot ${d.state}`),
       el("strong", d.name),
       ...(admin ? [el("span", d.owner, "pill")] : []),
       ...(d.revoked ? [el("span", "revoked", "pill error")] : []),
       el(
         "span",
-        `${d.availability} · last seen ${d.last_seen_ns === null ? "never" : formatDate(d.last_seen_ns)} · ${n(items)} items · ${formatSize(size, false) || "0 B"}`,
+        `${stateText(d.state, d.rate_bps)} · Last seen: ${when(d.last_seen_ns)} · Last synced: ${when(d.last_synced_ns)} · ${n(items)} items · ${formatSize(size, false) || "0 B"}`,
         "muted",
       ),
     );
@@ -88,7 +88,7 @@ export class SourcesView {
         el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
         toggle,
       );
-      if (v.disk) row.append(diskDetails(v.disk));
+      if (v.disk) row.append(diskDetails(v.disk, v.last_synced_ns));
       vols.append(row);
     }
     if (d.volumes.length === 0) vols.append(el("li", "No Volumes synced yet.", "muted"));
@@ -122,14 +122,53 @@ export function diskFacts(d: api.DiskInfo): string[] {
     d.rotational === null ? null : d.rotational ? "HDD" : "SSD",
     d.removable ? "removable" : null,
     d.temperature_c === null ? null : `${String(d.temperature_c)} °C`,
-    d.health ? `SMART ${d.health}` : null,
-    d.serial ? `S/N ${d.serial}` : null,
-    d.device,
   ].filter((x): x is string => x !== null && x !== "");
 }
 
+const when = (ns: number | null): string => (ns === null ? "never" : formatDate(ns));
+
+/** The SMART line: "Health: OK · Hours: 41,000 · Cycles: 6,364 · Wear: 7 % · Bad sectors: 0". */
+export function smartLine(d: api.DiskInfo): string {
+  return [
+    d.health ? `Health: ${d.health === "ok" ? "OK" : d.health.toUpperCase()}` : null,
+    d.power_on_hours === null ? null : `Hours: ${n(d.power_on_hours)}`,
+    d.power_cycles === null ? null : `Cycles: ${n(d.power_cycles)}`,
+    d.wear_percent === null ? null : `Wear: ${String(d.wear_percent)} %`,
+    d.bad_sectors === null ? null : `Bad sectors: ${n(d.bad_sectors)}`,
+    d.temperature_c === null ? null : `Temp: ${String(d.temperature_c)} °C`,
+  ]
+    .filter((x): x is string => x !== null)
+    .join(" · ");
+}
+
+/** Every known field with its label, for the hover card (the serial number only appears here). */
+export function diskFields(d: api.DiskInfo, lastSynced: number | null): [string, string][] {
+  const bus = d.bus === null ? null : d.bus === "usb" && d.usb_speed_mbps !== null ? usbSpeed(d.usb_speed_mbps) : d.bus.toUpperCase();
+  const rows: [string, string | null][] = [
+    ["Label", d.label],
+    ["Model", d.model],
+    ["Serial number", d.serial],
+    ["Firmware", d.firmware],
+    ["Connection", bus],
+    ["Port", d.port],
+    ["Type", d.rotational === null ? null : d.rotational ? "Hard disk (HDD)" : "Solid state (SSD)"],
+    ["Removable", d.removable ? "yes" : null],
+    ["Capacity", d.total_bytes === null ? null : formatSize(d.total_bytes, false)],
+    ["Free", d.free_bytes === null ? null : formatSize(d.free_bytes, false)],
+    ["Health", d.health === null ? null : d.health === "ok" ? "OK" : d.health],
+    ["Power-on hours", d.power_on_hours === null ? null : n(d.power_on_hours)],
+    ["Power cycles", d.power_cycles === null ? null : n(d.power_cycles)],
+    ["Wear", d.wear_percent === null ? null : `${String(d.wear_percent)} %`],
+    ["Bad sectors", d.bad_sectors === null ? null : n(d.bad_sectors)],
+    ["Temperature", d.temperature_c === null ? null : `${String(d.temperature_c)} °C`],
+    ["Device", d.device],
+    ["Last synced", lastSynced === null ? null : formatDate(lastSynced)],
+  ];
+  return rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== "");
+}
+
 /** Capacity bar and the disk's facts under a Volume row. */
-function diskDetails(d: api.DiskInfo): HTMLElement {
+function diskDetails(d: api.DiskInfo, lastSynced: number | null): HTMLElement {
   const box = el("div", "", "disk");
   if (d.total_bytes !== null && d.free_bytes !== null && d.total_bytes > 0) {
     const used = d.total_bytes - d.free_bytes;
@@ -143,5 +182,33 @@ function diskDetails(d: api.DiskInfo): HTMLElement {
   }
   const facts = diskFacts(d);
   if (facts.length > 0) box.append(el("span", facts.join(" · "), "muted"));
+  const smart = smartLine(d);
+  if (smart !== "") box.append(el("span", smart, d.health === "failing" ? "smart error" : "smart muted"));
+  // Hover (or keyboard focus) shows every field with its label, serial number included.
+  const card = el("dl", "", "disk-card");
+  for (const [k, v] of diskFields(d, lastSynced)) card.append(el("dt", k), el("dd", v));
+  box.tabIndex = 0;
+  box.append(card);
   return box;
+}
+
+/** "Online", "Syncing", "Sending (53 Mbit/s)", "Offline". */
+export function stateText(state: api.SourceDevice["state"], bps: number | null): string {
+  switch (state) {
+    case "sending":
+      return bps === null ? "Sending files" : `Sending files (${bitrate(bps)})`;
+    case "syncing":
+      return "Syncing";
+    case "online":
+      return "Online";
+    default:
+      return "Offline";
+  }
+}
+
+/** "53 Mbit/s", "800 kbit/s". */
+export function bitrate(bps: number): string {
+  if (bps >= 1e9) return `${(bps / 1e9).toFixed(1)} Gbit/s`;
+  if (bps >= 1e6) return `${String(Math.round(bps / 1e6))} Mbit/s`;
+  return `${String(Math.max(1, Math.round(bps / 1e3)))} kbit/s`;
 }

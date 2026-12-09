@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { thumbnailUrl, type SearchHit, type SourceVolume } from "./api";
-import { diskFacts, usbSpeed, volumeLabel } from "./sources";
+import { bitrate, diskFacts, diskFields, smartLine, stateText, usbSpeed, volumeLabel } from "./sources";
 import { hasThumbnail } from "./views";
 
 const hit = (name: string, extra: Partial<SearchHit> = {}): SearchHit => ({
@@ -33,7 +33,7 @@ describe("thumbnails", () => {
 describe("Sources labels", () => {
   const vol = (mount_point: string, index_roots: string[]): SourceVolume => ({
     volume_id: 1, mount_point, filesystem: null, last_seq: 0, items: 0, folders: 0, size: 0,
-    hidden: false, volume_path: null, index_roots, disk: null,
+    hidden: false, volume_path: null, index_roots, disk: null, last_synced_ns: null,
   });
 
   it("names a Volume by its indexed folder, else its Mount Point", () => {
@@ -51,8 +51,36 @@ describe("disk facts", () => {
       diskFacts({
         label: "Data", total_bytes: 1, free_bytes: 0, model: "WD Red", serial: null, bus: "sata",
         usb_speed_mbps: null, port: "ata3", removable: false, rotational: true, health: null,
-        temperature_c: null, device: "/dev/sda1",
+        temperature_c: null, device: "/dev/sda1", firmware: null, power_on_hours: null,
+        power_cycles: null, wear_percent: null, bad_sectors: null,
       }),
-    ).toEqual(["“Data”", "WD Red", "SATA (ata3)", "HDD", "/dev/sda1"]);
+    ).toEqual(["“Data”", "WD Red", "SATA (ata3)", "HDD"]);
+  });
+});
+
+describe("SMART", () => {
+  const disk = {
+    label: null, total_bytes: null, free_bytes: null, model: "M", serial: "S123", bus: null,
+    usb_speed_mbps: null, port: null, removable: false, rotational: false, health: "ok",
+    temperature_c: 36, device: null, firmware: "1.0", power_on_hours: 41000, power_cycles: 6364,
+    wear_percent: 7, bad_sectors: 0,
+  };
+  it("shows a SMART line without the serial", () => {
+    expect(smartLine(disk)).toBe(
+      `Health: OK · Hours: ${(41000).toLocaleString()} · Cycles: ${(6364).toLocaleString()} · Wear: 7 % · Bad sectors: 0 · Temp: 36 °C`,
+    );
+    expect(diskFacts(disk).join(" ")).not.toContain("S123");
+  });
+  it("lists the serial in the labelled details", () => {
+    expect(diskFields(disk, null)).toContainEqual(["Serial number", "S123"]);
+  });
+});
+
+describe("device state", () => {
+  it("names states and rates", () => {
+    expect(stateText("sending", 53_000_000)).toBe("Sending files (53 Mbit/s)");
+    expect(stateText("syncing", null)).toBe("Syncing");
+    expect(stateText("offline", null)).toBe("Offline");
+    expect(bitrate(800_000)).toBe("800 kbit/s");
   });
 });

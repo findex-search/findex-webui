@@ -230,6 +230,8 @@ export interface SourceVolume {
   index_roots: string[];
   /** Capacity and hardware as the Agent reported them (fields it can't see are null). */
   disk: DiskInfo | null;
+  /** When the Server last applied a Batch for this Volume. */
+  last_synced_ns: number | null;
 }
 
 export interface DiskInfo {
@@ -247,6 +249,13 @@ export interface DiskInfo {
   health: string | null;
   temperature_c: number | null;
   device: string | null;
+  firmware: string | null;
+  power_on_hours: number | null;
+  power_cycles: number | null;
+  /** SSD wear: share of rated endurance used, in %. */
+  wear_percent: number | null;
+  /** Reallocated sectors (HDD/SATA SSD) or media errors (NVMe). */
+  bad_sectors: number | null;
 }
 
 /** A Device with its owner and Volumes (`GET /api/v1/sources`). */
@@ -255,9 +264,14 @@ export interface SourceDevice {
   name: string;
   owner: string;
   availability: "online" | "offline";
+  /** What it's doing now: offline, online (idle), syncing, sending (a file, at rate_bps). */
+  state: "offline" | "online" | "syncing" | "sending";
+  rate_bps: number | null;
   revoked: boolean;
   created_ns: number;
   last_seen_ns: number | null;
+  /** The newest sync of any of its Volumes. */
+  last_synced_ns: number | null;
   volumes: SourceVolume[];
 }
 

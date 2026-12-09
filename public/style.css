@@ -182,3 +182,26 @@ code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .bar { width: 220px; height: 8px; border-radius: 4px; background: var(--hover); border: 1px solid var(--line); overflow: hidden; }
 .bar .fill { height: 100%; background: var(--accent); }
 .bar.full .fill { background: #dc2626; }
+.disk { position: relative; }
+.disk .smart { flex-basis: 100%; }
+.disk-card {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  margin: 4px 0 0;
+  padding: 10px 14px;
+  min-width: 320px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+  grid-template-columns: max-content 1fr;
+  gap: 3px 14px;
+}
+.disk:hover .disk-card, .disk:focus-within .disk-card { display: grid; }
+.disk-card dt { color: var(--muted); }
+.disk-card dd { margin: 0; font-variant-numeric: tabular-nums; }
+.dot.syncing { background: #d97706; }
+.dot.sending { background: #2563eb; }
