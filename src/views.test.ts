@@ -39,5 +39,6 @@ describe("Sources labels", () => {
   it("names a Volume by its indexed folder, else its Mount Point", () => {
     expect(volumeLabel(vol("/storage", ["/storage/0F57-08D8"]))).toBe("/storage/0F57-08D8");
     expect(volumeLabel(vol("C:\\", []))).toBe("C:\\");
+    expect(volumeLabel(vol("C:\\", ["\\\\?\\C:\\"]))).toBe("C:\\");
   });
 });

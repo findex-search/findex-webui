@@ -99,7 +99,8 @@ export class SourcesView {
 
 /** What a Volume is called in Sources: the indexed folder(s), else the Mount Point. */
 export function volumeLabel(v: api.SourceVolume): string {
-  const roots = v.index_roots.filter((r) => r !== "");
+  // Windows Agents announce canonical paths; their `\\?\` prefix means nothing to people.
+  const roots = v.index_roots.filter((r) => r !== "").map((r) => r.replace(/^\\\\\?\\/, ""));
   if (roots.length > 0) return roots.join(", ");
   return v.mount_point || `Volume ${String(v.volume_id)}`;
 }
