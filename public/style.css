@@ -177,3 +177,8 @@ code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .menu button.menu-item { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 6px 12px; }
 .menu button.menu-item:hover:not(:disabled) { background: var(--hover); }
 .menu button.menu-item:disabled { color: var(--muted); }
+.tree .volume { flex-wrap: wrap; }
+.disk { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 2px 0 6px 26px; font-size: 13px; }
+.bar { width: 220px; height: 8px; border-radius: 4px; background: var(--hover); border: 1px solid var(--line); overflow: hidden; }
+.bar .fill { height: 100%; background: var(--accent); }
+.bar.full .fill { background: #dc2626; }

@@ -228,6 +228,25 @@ export interface SourceVolume {
   volume_path: string | null;
   /** The folders indexed on this Volume (an SD card's own folder, not just its Mount Point). */
   index_roots: string[];
+  /** Capacity and hardware as the Agent reported them (fields it can't see are null). */
+  disk: DiskInfo | null;
+}
+
+export interface DiskInfo {
+  label: string | null;
+  total_bytes: number | null;
+  free_bytes: number | null;
+  model: string | null;
+  /** Admins only. */
+  serial: string | null;
+  bus: string | null;
+  usb_speed_mbps: number | null;
+  port: string | null;
+  removable: boolean;
+  rotational: boolean | null;
+  health: string | null;
+  temperature_c: number | null;
+  device: string | null;
 }
 
 /** A Device with its owner and Volumes (`GET /api/v1/sources`). */

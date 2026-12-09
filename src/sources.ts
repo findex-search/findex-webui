@@ -88,6 +88,7 @@ export class SourcesView {
         el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
         toggle,
       );
+      if (v.disk) row.append(diskDetails(v.disk));
       vols.append(row);
     }
     if (d.volumes.length === 0) vols.append(el("li", "No Volumes synced yet.", "muted"));
@@ -103,4 +104,44 @@ export function volumeLabel(v: api.SourceVolume): string {
   const roots = v.index_roots.filter((r) => r !== "").map((r) => r.replace(/^\\\\\?\\/, ""));
   if (roots.length > 0) return roots.join(", ");
   return v.mount_point || `Volume ${String(v.volume_id)}`;
+}
+
+/** "USB 3.0 (5 Gbit/s)" for a link speed in Mbit/s. */
+export function usbSpeed(mbps: number): string {
+  const gen = mbps >= 20000 ? "USB 3.2 Gen 2x2" : mbps >= 10000 ? "USB 3.1" : mbps >= 5000 ? "USB 3.0" : mbps >= 480 ? "USB 2.0" : "USB 1.x";
+  return `${gen} (${mbps >= 1000 ? `${String(mbps / 1000)} Gbit/s` : `${String(mbps)} Mbit/s`})`;
+}
+
+/** One line of facts about a disk, e.g. "Samsung SSD 870 · SATA (ata3) · SSD · S/N …". */
+export function diskFacts(d: api.DiskInfo): string[] {
+  const bus = d.bus === null ? null : d.bus === "usb" && d.usb_speed_mbps !== null ? usbSpeed(d.usb_speed_mbps) : d.bus.toUpperCase();
+  return [
+    d.label ? `“${d.label}”` : null,
+    d.model,
+    bus === null ? null : d.port ? `${bus} (${d.port})` : bus,
+    d.rotational === null ? null : d.rotational ? "HDD" : "SSD",
+    d.removable ? "removable" : null,
+    d.temperature_c === null ? null : `${String(d.temperature_c)} °C`,
+    d.health ? `SMART ${d.health}` : null,
+    d.serial ? `S/N ${d.serial}` : null,
+    d.device,
+  ].filter((x): x is string => x !== null && x !== "");
+}
+
+/** Capacity bar and the disk's facts under a Volume row. */
+function diskDetails(d: api.DiskInfo): HTMLElement {
+  const box = el("div", "", "disk");
+  if (d.total_bytes !== null && d.free_bytes !== null && d.total_bytes > 0) {
+    const used = d.total_bytes - d.free_bytes;
+    const pct = Math.round((used / d.total_bytes) * 100);
+    const bar = el("div", "", pct >= 90 ? "bar full" : "bar");
+    const fill = el("div", "", "fill");
+    fill.style.width = `${String(pct)}%`;
+    bar.append(fill);
+    bar.title = `${String(pct)} % used`;
+    box.append(bar, el("span", `${formatSize(d.free_bytes, false)} free of ${formatSize(d.total_bytes, false)}`, "muted"));
+  }
+  const facts = diskFacts(d);
+  if (facts.length > 0) box.append(el("span", facts.join(" · "), "muted"));
+  return box;
 }
