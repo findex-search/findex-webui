@@ -20,7 +20,7 @@
       <header>
         <input id="q" type="search" placeholder="Search files and folders on all your devices  ( / )" autocomplete="off" spellcheck="false" aria-label="Search" />
         <button id="help-button" type="button" title="Search syntax">?</button>
-        <button id="modules-button" type="button" hidden>Modules</button>
+        <button id="settings-button" type="button">Settings</button>
         <button id="logout" type="button">Log out</button>
       </header>
       <div id="body">
@@ -29,7 +29,14 @@
           <ul id="filters"></ul>
         </aside>
         <div id="content">
-          <section id="modules" hidden></section>
+          <section id="settings" hidden>
+            <nav id="settings-tabs" role="tablist">
+              <button type="button" role="tab" data-tab="sources" aria-selected="true">Sources</button>
+              <button type="button" role="tab" data-tab="modules" id="modules-tab" hidden>Modules</button>
+            </nav>
+            <section id="sources"></section>
+            <section id="modules" hidden></section>
+          </section>
           <table id="results">
             <thead><tr id="head"></tr></thead>
             <tbody id="rows"></tbody>

@@ -192,3 +192,33 @@ export async function saveSettings(name: string, values: Record<string, string>)
   if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
   return [];
 }
+
+/** One Volume of a Source Device, with its Entry totals. */
+export interface SourceVolume {
+  volume_id: number;
+  mount_point: string;
+  filesystem: string | null;
+  last_seq: number;
+  items: number;
+  folders: number;
+  size: number;
+}
+
+/** A Device with its owner and Volumes (`GET /api/v1/sources`). */
+export interface SourceDevice {
+  id: number;
+  name: string;
+  owner: string;
+  availability: "online" | "offline";
+  revoked: boolean;
+  created_ns: number;
+  last_seen_ns: number | null;
+  volumes: SourceVolume[];
+}
+
+export async function sources(): Promise<{ admin: boolean; devices: SourceDevice[] }> {
+  const res = await fetch("/api/v1/sources", { credentials: "same-origin" });
+  if (res.status === 401) throw new UnauthorizedError();
+  if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+  return (await res.json()) as { admin: boolean; devices: SourceDevice[] };
+}

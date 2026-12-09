@@ -1,0 +1,73 @@
+// Settings → Sources: a tree of Devices (name, owner, Availability, last seen) and their Volumes
+// (Mount Point, filesystem, items and size). Admins see every User's Devices.
+
+import * as api from "./api";
+import { formatDate, formatSize } from "./format";
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (text !== "") node.textContent = text;
+  if (cls !== "") node.className = cls;
+  return node;
+}
+
+const n = (v: number): string => v.toLocaleString();
+
+export class SourcesView {
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly onUnauthorized: () => void,
+  ) {}
+
+  async show(): Promise<void> {
+    this.root.replaceChildren(el("p", "Loading…", "muted"));
+    try {
+      const { admin, devices } = await api.sources();
+      const intro = admin ? "All Devices of all Users." : "Your Devices.";
+      this.root.replaceChildren(el("p", `${intro} Disk details (model, serial, free space, health) come once the Agents report them.`, "muted"));
+      if (devices.length === 0) this.root.append(el("p", "No Devices enrolled yet.", "muted"));
+      const tree = el("ul", "", "tree");
+      for (const d of devices) tree.append(this.device(d, admin));
+      this.root.append(tree);
+    } catch (e) {
+      if (e instanceof api.UnauthorizedError) this.onUnauthorized();
+      else this.root.replaceChildren(el("p", e instanceof Error ? e.message : "failed", "error"));
+    }
+  }
+
+  private device(d: api.SourceDevice, admin: boolean): HTMLElement {
+    const li = el("li");
+    const details = el("details");
+    details.open = true;
+    const summary = el("summary");
+    const items = d.volumes.reduce((a, v) => a + v.items, 0);
+    const size = d.volumes.reduce((a, v) => a + v.size, 0);
+    summary.append(
+      el("span", "", `dot ${d.availability}`),
+      el("strong", d.name),
+      ...(admin ? [el("span", d.owner, "pill")] : []),
+      ...(d.revoked ? [el("span", "revoked", "pill error")] : []),
+      el(
+        "span",
+        `${d.availability} · last seen ${d.last_seen_ns === null ? "never" : formatDate(d.last_seen_ns)} · ${n(items)} items · ${formatSize(size, false) || "0 B"}`,
+        "muted",
+      ),
+    );
+    details.append(summary);
+    const vols = el("ul");
+    for (const v of d.volumes) {
+      const row = el("li", "", "volume");
+      row.append(
+        el("span", "💽", "icon"),
+        el("span", v.mount_point || `Volume ${String(v.volume_id)}`, "mono"),
+        ...(v.filesystem ? [el("span", v.filesystem, "pill")] : []),
+        el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
+      );
+      vols.append(row);
+    }
+    if (d.volumes.length === 0) vols.append(el("li", "No Volumes synced yet.", "muted"));
+    details.append(vols);
+    li.append(details);
+    return li;
+  }
+}

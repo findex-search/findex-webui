@@ -5,6 +5,7 @@ import debounce from "lodash-es/debounce";
 
 import * as api from "./api";
 import { ModulesView } from "./modules";
+import { SourcesView } from "./sources";
 import { COLUMNS, loadVisible, saveVisible, toggle } from "./columns";
 import { formatDate, formatSize, fullPath, nextSort, statusText, type SortState } from "./format";
 
@@ -45,8 +46,12 @@ export class App {
   private readonly selected = byId("selected", HTMLElement);
   private readonly totalSize = byId("total-size", HTMLElement);
   private readonly more = byId("more", HTMLButtonElement);
-  private readonly modulesButton = byId("modules-button", HTMLButtonElement);
+  private readonly settingsButton = byId("settings-button", HTMLButtonElement);
+  private readonly settingsRoot = byId("settings", HTMLElement);
   private readonly modulesRoot = byId("modules", HTMLElement);
+  private readonly sourcesRoot = byId("sources", HTMLElement);
+  private readonly modulesTab = byId("modules-tab", HTMLButtonElement);
+  private readonly sourcesView = new SourcesView(this.sourcesRoot, () => { this.showLogin(); });
   private readonly results = byId("results", HTMLTableElement);
   private readonly modulesView = new ModulesView(this.modulesRoot, () => { this.showLogin(); });
   private readonly head = byId("head", HTMLTableRowElement);
@@ -66,8 +71,11 @@ export class App {
     this.input.addEventListener("input", () => { this.searchSoon(); });
     this.more.addEventListener("click", () => void this.run(true));
     byId("logout", HTMLButtonElement).addEventListener("click", () => void this.signOut());
-    this.modulesButton.addEventListener("click", () => { this.toggleModules(); });
-    this.input.addEventListener("focus", () => { this.toggleModules(false); });
+    this.settingsButton.addEventListener("click", () => { this.toggleSettings(); });
+    this.input.addEventListener("focus", () => { this.toggleSettings(false); });
+    for (const tab of document.querySelectorAll<HTMLButtonElement>("#settings-tabs [data-tab]")) {
+      tab.addEventListener("click", () => { this.showTab(tab.dataset.tab ?? "sources"); });
+    }
     this.renderHead();
     this.renderFilters();
     const help = byId("help", HTMLDialogElement);
@@ -98,27 +106,38 @@ export class App {
     void this.loadMe();
   }
 
-  /** Who is logged in; admins get the Modules button. */
+  /** Who is logged in; admins also get the Modules tab in Settings. */
   private async loadMe(): Promise<void> {
     // Logged out (expired session, first visit): show the login form right away.
     const me = await api.me().catch((e: unknown) => {
       if (e instanceof api.UnauthorizedError) this.showLogin();
       return null;
     });
-    this.modulesButton.hidden = me?.admin !== true;
+    this.modulesTab.hidden = me?.admin !== true;
     byId("user-line", HTMLElement).textContent = me ? `Logged in as ${me.user}` : "";
   }
 
-  /** Shows the Modules page instead of the results, or back (`show` forces a state). */
-  private toggleModules(show = this.modulesRoot.hidden): void {
-    if (show === !this.modulesRoot.hidden) return;
-    this.modulesRoot.hidden = !show;
+  /** Shows Settings instead of the results, or back (`show` forces a state). */
+  private toggleSettings(show = this.settingsRoot.hidden === true): void {
+    if (show === !this.settingsRoot.hidden) return;
+    this.settingsRoot.hidden = !show;
     this.results.hidden = show;
-    this.modulesButton.textContent = show ? "Back to search" : "Modules";
+    byId("body", HTMLElement).classList.toggle("settings-open", show);
+    this.settingsButton.textContent = show ? "Back to search" : "Settings";
     if (show) {
       this.more.hidden = true;
-      void this.modulesView.show();
+      this.showTab("sources");
     }
+  }
+
+  private showTab(tab: string): void {
+    for (const b of document.querySelectorAll<HTMLButtonElement>("#settings-tabs [data-tab]")) {
+      b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+    }
+    this.sourcesRoot.hidden = tab !== "sources";
+    this.modulesRoot.hidden = tab !== "modules";
+    if (tab === "modules") void this.modulesView.show();
+    else void this.sourcesView.show();
   }
 
   private async submitLogin(): Promise<void> {
