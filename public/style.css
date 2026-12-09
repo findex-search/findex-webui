@@ -145,6 +145,11 @@ tr.offline .icon { opacity: 0.5; }
 #filters li { padding: 3px 12px; cursor: pointer; }
 #filters li:hover { background: var(--hover); }
 #filters li.active { background: var(--accent); color: #fff; }
+#locations { list-style: none; margin: 0; padding: 0; }
+#locations li { padding: 3px 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#locations li.root { padding-left: 26px; font-size: 13px; }
+#locations li:hover { background: var(--hover); }
+#locations li.active { background: var(--accent); color: #fff; }
 #content { flex: 1; min-width: 0; }
 #results thead th { top: 53px; }
 #status.error { color: #dc2626; }

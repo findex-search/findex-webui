@@ -9,6 +9,7 @@ import { SourcesView } from "./sources";
 import { COLUMNS, loadVisible, saveVisible, toggle } from "./columns";
 import { formatDate, formatSize, fullPath, nextSort, statusText, volumePath, type SortState } from "./format";
 import { loadView, saveView, tile, type View } from "./views";
+import { locationTree, renderLocations } from "./locations";
 
 /** Quick Filters in the sidebar, as in the Everything app; each prepends a macro or modifier. */
 const FILTERS: readonly (readonly [string, string])[] = [
@@ -71,6 +72,9 @@ export class App {
   private view: View = loadView();
   private visible = loadVisible();
   private filter = "";
+  /** The Folders pane's choice (`device:` / `location:`), or "". */
+  private location = "";
+  private locations: ReturnType<typeof locationTree> = [];
   private sort: SortState = { sort: "name", descending: false };
   private loaded = 0;
   private inFlight: AbortController | null = null;
@@ -133,6 +137,22 @@ export class App {
     // An empty query lists everything, like the Everything app.
     void this.run(false);
     void this.loadMe();
+    void this.loadLocations();
+  }
+
+  /** Fills the Folders pane from Sources (quietly empty when it can't load). */
+  private async loadLocations(): Promise<void> {
+    const s = await api.sources().catch(() => null);
+    this.locations = s ? locationTree(s.devices) : [];
+    this.renderLocationList();
+  }
+
+  private renderLocationList(): void {
+    renderLocations(byId("locations", HTMLUListElement), this.locations, this.location, (fragment) => {
+      this.location = fragment;
+      this.renderLocationList();
+      void this.run(false);
+    });
   }
 
   /** Who is logged in; admins also get the Modules tab in Settings. */
@@ -162,6 +182,8 @@ export class App {
     this.toggleSettings(false);
     this.input.value = "";
     this.filter = "";
+    this.location = "";
+    this.renderLocationList();
     this.renderFilters();
     void this.run(false);
     this.input.focus();
@@ -311,7 +333,7 @@ export class App {
   private async run(append: boolean, count = PAGE): Promise<boolean> {
     const typed = this.input.value.trim();
     // The sidebar Filter narrows the typed Query (AND is the loosest operator).
-    const query = `${this.filter} ${typed}`.trim();
+    const query = `${this.filter} ${this.location} ${typed}`.trim();
     this.inFlight?.abort();
     const ctl = new AbortController();
     this.inFlight = ctl;
