@@ -7,7 +7,7 @@ import * as api from "./api";
 import { ModulesView } from "./modules";
 import { SourcesView } from "./sources";
 import { COLUMNS, loadVisible, saveVisible, toggle } from "./columns";
-import { formatDate, formatSize, fullPath, nextSort, statusText, type SortState } from "./format";
+import { formatDate, formatSize, fullPath, nextSort, statusText, volumePath, type SortState } from "./format";
 
 /** Quick Filters in the sidebar, as in the Everything app; each prepends a macro or modifier. */
 const FILTERS: readonly (readonly [string, string])[] = [
@@ -267,6 +267,53 @@ export class App {
     }
   }
 
+  /** Opens a File from its Device in a new tab (preview or download, as the Server decides). */
+  private open(hit: api.SearchHit, download = false): void {
+    if (hit.folder) {
+      this.input.value = `"${fullPath(hit)}${fullPath(hit).includes("\\") ? "\\" : "/"}"`;
+      void this.run(false);
+      return;
+    }
+    if (hit.availability === "offline") {
+      this.status.textContent = `${hit.device} is offline: files open only while their Device is connected`;
+      return;
+    }
+    window.open(api.contentUrl(hit, download), "_blank", "noopener");
+  }
+
+  /** Right-click menu of a Result. */
+  private showResultMenu(x: number, y: number, hit: api.SearchHit): void {
+    const item = (label: string, act: () => void, disabled = false): HTMLElement => {
+      const b = el("button", label, "menu-item");
+      b.type = "button";
+      b.disabled = disabled;
+      b.addEventListener("click", () => {
+        this.columnMenu.hidden = true;
+        act();
+      });
+      return b;
+    };
+    const copy = (text: string): void => {
+      void navigator.clipboard.writeText(text).then(
+        () => { this.status.textContent = `Copied ${text}`; },
+        () => { this.status.textContent = "Copying isn't allowed here"; },
+      );
+    };
+    const offline = hit.availability === "offline";
+    const guid = volumePath(hit);
+    this.columnMenu.replaceChildren(
+      item(hit.folder ? "Open folder" : "Open", () => { this.open(hit); }, !hit.folder && offline),
+      ...(hit.folder ? [] : [item("Download", () => { this.open(hit, true); }, offline)]),
+      item("Copy full path", () => { copy(fullPath(hit)); }),
+      ...(guid === null ? [] : [item("Copy volume GUID path", () => { copy(guid); })]),
+      item("Copy name", () => { copy(hit.name); }),
+    );
+    this.columnMenu.style.left = `${String(x)}px`;
+    this.columnMenu.style.top = `${String(y)}px`;
+    this.columnMenu.hidden = false;
+    this.columnMenu.addEventListener("click", (e) => { e.stopPropagation(); }, { once: true });
+  }
+
   /** Highlights a Result and shows its details in the status bar, like the Everything app. */
   private select(tr: HTMLTableRowElement, hit: api.SearchHit): void {
     for (const r of this.rows.querySelectorAll("tr.selected")) r.classList.remove("selected");
@@ -275,6 +322,7 @@ export class App {
       hit.folder ? "" : `Size: ${formatSize(hit.size, false)}`,
       hit.date_modified_ns === null ? "" : `Date modified: ${formatDate(hit.date_modified_ns)}`,
       `Path: ${hit.parent_path}`,
+      hit.volume_parent_path === null ? "" : `Volume path: ${hit.volume_parent_path}`,
       `Device: ${hit.device}`,
     ];
     this.selected.textContent = parts.filter((p) => p !== "").join("  |  ");
@@ -284,6 +332,12 @@ export class App {
     const tr = el("tr", "", hit.availability === "offline" ? "offline" : "");
     if (hit.availability === "offline") tr.title = `${hit.device} is offline: shown from the last sync`;
     tr.addEventListener("click", () => { this.select(tr, hit); });
+    tr.addEventListener("dblclick", () => { this.open(hit); });
+    tr.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      this.select(tr, hit);
+      this.showResultMenu(e.clientX, e.clientY, hit);
+    });
     for (const key of this.visible) {
       const col = COLUMNS.find((c) => c.key === key);
       if (!col) continue;

@@ -31,6 +31,13 @@ export function fullPath(hit: SearchHit): string {
   return `${hit.parent_path}${sep}${hit.name}`;
 }
 
+/** The full path in volume GUID form (`\\?\Volume{GUID}\folder\file`), or null without one. */
+export function volumePath(hit: SearchHit): string | null {
+  const parent = hit.volume_parent_path;
+  if (parent === null) return null;
+  return parent.endsWith("\\") ? `${parent}${hit.name}` : `${parent}\\${hit.name}`;
+}
+
 export interface SortState {
   sort: Sort;
   descending: boolean;

@@ -83,6 +83,7 @@ export class SourcesView {
       row.append(
         el("span", "💽", "icon"),
         el("span", v.mount_point || `Volume ${String(v.volume_id)}`, "mono"),
+        ...(v.volume_path ? [el("span", v.volume_path, "mono muted")] : []),
         ...(v.filesystem ? [el("span", v.filesystem, "pill")] : []),
         el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
         toggle,

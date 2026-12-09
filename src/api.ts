@@ -11,6 +11,20 @@ export interface SearchHit {
   size: number | null;
   date_modified_ns: number | null;
   availability: "online" | "offline";
+  /** Device, Volume and Local ID: names the Entry for opening it. */
+  id: [number, number, number];
+  /** The parent path in volume GUID form (`\\?\Volume{GUID}\folder`), when the Volume has one. */
+  volume_parent_path: string | null;
+}
+
+/**
+ * URL of a File's content, relayed from its Device while it is connected. Images, audio, video
+ * and plain text open in the browser; everything else (and `download`) downloads.
+ */
+export function contentUrl(hit: SearchHit, download = false): string {
+  const [device, volume, local] = hit.id;
+  const url = `/api/v1/entries/${String(device)}/${String(volume)}/${String(local)}/content`;
+  return download ? `${url}?download=1` : url;
 }
 
 /** Item, Folder and size totals (`size` in bytes, Files only). */
@@ -204,6 +218,8 @@ export interface SourceVolume {
   size: number;
   /** Hidden from search (still indexed by its Agent). */
   hidden: boolean;
+  /** Windows volume GUID path (`\\?\Volume{GUID}\`), when the Agent reported one. */
+  volume_path: string | null;
 }
 
 /** A Device with its owner and Volumes (`GET /api/v1/sources`). */

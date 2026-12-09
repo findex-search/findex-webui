@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { searchParams, type SearchHit } from "./api";
-import { formatDate, formatSize, fullPath, nextSort, statusText } from "./format";
+import { contentUrl, searchParams, type SearchHit } from "./api";
+import { formatDate, formatSize, fullPath, nextSort, statusText, volumePath } from "./format";
 
 const hit = (parent_path: string, name: string): SearchHit => ({
   device: "pc",
@@ -11,6 +11,8 @@ const hit = (parent_path: string, name: string): SearchHit => ({
   size: 1,
   date_modified_ns: null,
   availability: "online",
+  id: [1, 1, 1],
+  volume_parent_path: null,
 });
 
 describe("formatSize", () => {
@@ -68,5 +70,30 @@ describe("statusText", () => {
       count: "1 item (0 folders, 1 file)",
       size: "Size: 0 B",
     });
+  });
+});
+
+describe("volume GUID paths and content URLs", () => {
+  const base = {
+    device: "pc",
+    parent_path: "C:\\Users",
+    name: "a.txt",
+    folder: false,
+    size: 1,
+    date_modified_ns: null,
+    availability: "online" as const,
+    id: [3, 1, 42] as [number, number, number],
+    volume_parent_path: "\\\\?\\Volume{0b0e9a0c-1111-2222-3333-444455556666}\\Users",
+  };
+
+  it("joins the name to the volume form of the parent path", () => {
+    expect(volumePath(base)).toBe("\\\\?\\Volume{0b0e9a0c-1111-2222-3333-444455556666}\\Users\\a.txt");
+    expect(volumePath({ ...base, volume_parent_path: "\\\\?\\Volume{x}\\" })).toBe("\\\\?\\Volume{x}\\a.txt");
+    expect(volumePath({ ...base, volume_parent_path: null })).toBeNull();
+  });
+
+  it("builds content URLs from the Entry id", () => {
+    expect(contentUrl(base)).toBe("/api/v1/entries/3/1/42/content");
+    expect(contentUrl(base, true)).toBe("/api/v1/entries/3/1/42/content?download=1");
   });
 });
