@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { thumbnailUrl, type SearchHit } from "./api";
+import { thumbnailUrl, type SearchHit, type SourceVolume } from "./api";
+import { volumeLabel } from "./sources";
 import { hasThumbnail } from "./views";
 
 const hit = (name: string, extra: Partial<SearchHit> = {}): SearchHit => ({
@@ -26,5 +27,17 @@ describe("thumbnails", () => {
 
   it("have URLs by Entry id and size", () => {
     expect(thumbnailUrl(hit("a.jpg"), 256)).toBe("/api/v1/entries/1/2/3/thumbnail?size=256");
+  });
+});
+
+describe("Sources labels", () => {
+  const vol = (mount_point: string, index_roots: string[]): SourceVolume => ({
+    volume_id: 1, mount_point, filesystem: null, last_seq: 0, items: 0, folders: 0, size: 0,
+    hidden: false, volume_path: null, index_roots,
+  });
+
+  it("names a Volume by its indexed folder, else its Mount Point", () => {
+    expect(volumeLabel(vol("/storage", ["/storage/0F57-08D8"]))).toBe("/storage/0F57-08D8");
+    expect(volumeLabel(vol("C:\\", []))).toBe("C:\\");
   });
 });

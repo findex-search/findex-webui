@@ -82,7 +82,7 @@ export class SourcesView {
       toggle.append(box, el("span", " In search"));
       row.append(
         el("span", "💽", "icon"),
-        el("span", v.mount_point || `Volume ${String(v.volume_id)}`, "mono"),
+        el("span", volumeLabel(v), "mono"),
         ...(v.volume_path ? [el("span", v.volume_path, "mono muted")] : []),
         ...(v.filesystem ? [el("span", v.filesystem, "pill")] : []),
         el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
@@ -95,4 +95,11 @@ export class SourcesView {
     li.append(details);
     return li;
   }
+}
+
+/** What a Volume is called in Sources: the indexed folder(s), else the Mount Point. */
+export function volumeLabel(v: api.SourceVolume): string {
+  const roots = v.index_roots.filter((r) => r !== "");
+  if (roots.length > 0) return roots.join(", ");
+  return v.mount_point || `Volume ${String(v.volume_id)}`;
 }

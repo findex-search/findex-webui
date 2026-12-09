@@ -226,6 +226,8 @@ export interface SourceVolume {
   hidden: boolean;
   /** Windows volume GUID path (`\\?\Volume{GUID}\`), when the Agent reported one. */
   volume_path: string | null;
+  /** The folders indexed on this Volume (an SD card's own folder, not just its Mount Point). */
+  index_roots: string[];
 }
 
 /** A Device with its owner and Volumes (`GET /api/v1/sources`). */
