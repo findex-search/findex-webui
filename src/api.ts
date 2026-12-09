@@ -27,6 +27,12 @@ export function contentUrl(hit: SearchHit, download = false): string {
   return download ? `${url}?download=1` : url;
 }
 
+/** URL of a Live Thumbnail at most `size` pixels on its longest side. */
+export function thumbnailUrl(hit: SearchHit, size: number): string {
+  const [device, volume, local] = hit.id;
+  return `/api/v1/entries/${String(device)}/${String(volume)}/${String(local)}/thumbnail?size=${String(size)}`;
+}
+
 /** Item, Folder and size totals (`size` in bytes, Files only). */
 export interface Counts {
   items: number;

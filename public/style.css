@@ -161,3 +161,17 @@ tr.offline .icon { opacity: 0.5; }
 #help th { position: static; padding-top: 12px; }
 code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .hidden-volume > :not(label) { opacity: 0.5; text-decoration: line-through; }
+/* Thumbnails view: a grid of tiles, like the Everything app's thumbnail view. */
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding: 12px; }
+.tile { margin: 0; padding: 6px; border-radius: 6px; cursor: default; outline: none; min-width: 0; }
+.tile:hover { background: var(--hover); }
+.tile.selected, .tile:focus-visible { background: var(--hover); box-shadow: inset 0 0 0 1px var(--accent); }
+.tile .thumb { height: 128px; display: flex; align-items: center; justify-content: center; }
+.tile img { max-width: 100%; max-height: 128px; object-fit: contain; border-radius: 3px; }
+.tile .big-icon { font-size: 56px; line-height: 1; }
+.tile figcaption { margin-top: 4px; font-size: 12px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile.offline { color: var(--offline); }
+.tile.offline .big-icon { opacity: 0.5; }
+.menu button.menu-item { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 6px 12px; }
+.menu button.menu-item:hover:not(:disabled) { background: var(--hover); }
+.menu button.menu-item:disabled { color: var(--muted); }

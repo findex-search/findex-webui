@@ -8,6 +8,7 @@ import { ModulesView } from "./modules";
 import { SourcesView } from "./sources";
 import { COLUMNS, loadVisible, saveVisible, toggle } from "./columns";
 import { formatDate, formatSize, fullPath, nextSort, statusText, volumePath, type SortState } from "./format";
+import { loadView, saveView, tile, type View } from "./views";
 
 /** Quick Filters in the sidebar, as in the Everything app; each prepends a macro or modifier. */
 const FILTERS: readonly (readonly [string, string])[] = [
@@ -56,6 +57,9 @@ export class App {
   private readonly modulesView = new ModulesView(this.modulesRoot, () => { this.showLogin(); });
   private readonly head = byId("head", HTMLTableRowElement);
   private readonly columnMenu = byId("column-menu", HTMLElement);
+  private readonly grid = byId("grid", HTMLDivElement);
+  private readonly viewButton = byId("view-button", HTMLButtonElement);
+  private view: View = loadView();
   private visible = loadVisible();
   private filter = "";
   private sort: SortState = { sort: "name", descending: false };
@@ -80,6 +84,13 @@ export class App {
     this.renderFilters();
     const help = byId("help", HTMLDialogElement);
     byId("help-button", HTMLButtonElement).addEventListener("click", () => { help.showModal(); });
+    this.viewButton.addEventListener("click", () => {
+      this.view = this.view === "details" ? "thumbnails" : "details";
+      saveView(this.view);
+      this.applyView();
+      void this.run(false);
+    });
+    this.applyView();
     document.addEventListener("click", () => { this.columnMenu.hidden = true; });
     document.addEventListener("keydown", (e) => {
       if (e.key === "/" && document.activeElement !== this.input && !this.loginView.contains(document.activeElement)) {
@@ -117,11 +128,21 @@ export class App {
     byId("user-line", HTMLElement).textContent = me ? `Logged in as ${me.user}` : "";
   }
 
+  /** Shows the table or the tile grid (neither while Settings are open). */
+  private applyView(): void {
+    const settings = !this.settingsRoot.hidden;
+    this.results.hidden = settings || this.view !== "details";
+    this.grid.hidden = settings || this.view !== "thumbnails";
+    const next = this.view === "details" ? "thumbnails" : "details";
+    this.viewButton.textContent = this.view === "details" ? "▦" : "☰";
+    this.viewButton.title = `Switch to ${next}`;
+  }
+
   /** Shows Settings instead of the results, or back (`show` forces a state). */
   private toggleSettings(show = this.settingsRoot.hidden === true): void {
     if (show === !this.settingsRoot.hidden) return;
     this.settingsRoot.hidden = !show;
-    this.results.hidden = show;
+    this.applyView();
     byId("body", HTMLElement).classList.toggle("settings-open", show);
     this.settingsButton.textContent = show ? "Back to search" : "Settings";
     if (show) {
@@ -152,6 +173,7 @@ export class App {
   private async signOut(): Promise<void> {
     await api.logout().catch(() => undefined);
     this.rows.replaceChildren();
+    this.grid.replaceChildren();
     this.showLogin();
   }
 
@@ -237,8 +259,23 @@ export class App {
     const started = performance.now();
     try {
       const res = await api.search({ query, ...this.sort, offset, count: PAGE }, ctl.signal);
-      if (!append) this.rows.replaceChildren();
-      this.rows.append(...res.results.map((hit) => this.row(hit)));
+      if (!append) {
+        this.rows.replaceChildren();
+        this.grid.replaceChildren();
+      }
+      if (this.view === "thumbnails") {
+        this.grid.append(
+          ...res.results.map((hit) =>
+            tile(hit, {
+              select: (t) => { this.select(t, hit); },
+              open: () => { this.open(hit); },
+              menu: (x, y) => { this.showResultMenu(x, y, hit); },
+            }),
+          ),
+        );
+      } else {
+        this.rows.append(...res.results.map((hit) => this.row(hit)));
+      }
       this.loaded = offset + res.results.length;
       const ms = Math.round(performance.now() - started);
       if (!append) this.selected.textContent = "";
@@ -315,9 +352,11 @@ export class App {
   }
 
   /** Highlights a Result and shows its details in the status bar, like the Everything app. */
-  private select(tr: HTMLTableRowElement, hit: api.SearchHit): void {
-    for (const r of this.rows.querySelectorAll("tr.selected")) r.classList.remove("selected");
-    tr.classList.add("selected");
+  private select(item: HTMLElement, hit: api.SearchHit): void {
+    for (const r of [...this.rows.querySelectorAll(".selected"), ...this.grid.querySelectorAll(".selected")]) {
+      r.classList.remove("selected");
+    }
+    item.classList.add("selected");
     const parts = [
       hit.folder ? "" : `Size: ${formatSize(hit.size, false)}`,
       hit.date_modified_ns === null ? "" : `Date modified: ${formatDate(hit.date_modified_ns)}`,
