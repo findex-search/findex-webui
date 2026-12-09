@@ -90,6 +90,11 @@ export class App {
     byId("logout", HTMLButtonElement).addEventListener("click", () => void this.signOut());
     this.settingsButton.addEventListener("click", () => { this.toggleSettings(); });
     this.input.addEventListener("focus", () => { this.toggleSettings(false); });
+    // The banner: back to the search (closes Settings, clears the query and Filter).
+    byId("home", HTMLAnchorElement).addEventListener("click", (e) => {
+      e.preventDefault();
+      this.goHome();
+    });
     for (const tab of document.querySelectorAll<HTMLButtonElement>("#settings-tabs [data-tab]")) {
       tab.addEventListener("click", () => { this.showTab(tab.dataset.tab ?? "sources"); });
     }
@@ -152,6 +157,16 @@ export class App {
   }
 
   /** Shows Settings instead of the results, or back (`show` forces a state). */
+  /** Back to a fresh search: Settings closed, empty query, no quick Filter. */
+  private goHome(): void {
+    this.toggleSettings(false);
+    this.input.value = "";
+    this.filter = "";
+    this.renderFilters();
+    void this.run(false);
+    this.input.focus();
+  }
+
   private toggleSettings(show = this.settingsRoot.hidden === true): void {
     if (show === !this.settingsRoot.hidden) return;
     this.settingsRoot.hidden = !show;

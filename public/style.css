@@ -205,3 +205,6 @@ code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .disk-card dd { margin: 0; font-variant-numeric: tabular-nums; }
 .dot.syncing { background: #d97706; }
 .dot.sending { background: #2563eb; }
+#home { display: flex; align-items: center; gap: 8px; flex: none; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: 0.2px; }
+#home:hover span { color: var(--accent); }
+@media (max-width: 700px) { #home span { display: none; } }
