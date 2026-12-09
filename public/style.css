@@ -95,7 +95,12 @@ tr.offline .icon { opacity: 0.5; }
 @media (max-width: 700px) {
   #selected, #user-line, #sidebar { display: none; }
   th.path, td.path, th.device, td.device, th.ext, td.ext, th.type, td.type { display: none; }
-  th.name { width: 60%; }
+  /* Fixed widths for the short columns so they never clip; Name takes the rest. */
+  th.name { width: auto; }
+  th.size, td.size { width: 64px; }
+  th.date { width: 112px; }
+  th, td { padding: 4px 6px; }
+  td.size, td.date { font-size: 12px; }
 }
 #settings { max-width: 960px; margin: 16px auto; padding: 0 16px; }
 #body.settings-open #sidebar { display: none; }
