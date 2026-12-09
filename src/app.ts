@@ -5,7 +5,20 @@ import debounce from "lodash-es/debounce";
 
 import * as api from "./api";
 import { ModulesView } from "./modules";
+import { COLUMNS, loadVisible, saveVisible, toggle } from "./columns";
 import { formatDate, formatSize, fullPath, nextSort, statusText, type SortState } from "./format";
+
+/** Quick Filters in the sidebar, as in the Everything app; each prepends a macro or modifier. */
+const FILTERS: readonly (readonly [string, string])[] = [
+  ["Everything", ""],
+  ["Audio", "audio:"],
+  ["Compressed", "zip:"],
+  ["Document", "doc:"],
+  ["Executable", "exe:"],
+  ["Folder", "folder:"],
+  ["Image", "image:"],
+  ["Video", "video:"],
+];
 
 const PAGE = 200;
 const TYPING_DELAY_MS = 150;
@@ -36,6 +49,10 @@ export class App {
   private readonly modulesRoot = byId("modules", HTMLElement);
   private readonly results = byId("results", HTMLTableElement);
   private readonly modulesView = new ModulesView(this.modulesRoot, () => { this.showLogin(); });
+  private readonly head = byId("head", HTMLTableRowElement);
+  private readonly columnMenu = byId("column-menu", HTMLElement);
+  private visible = loadVisible();
+  private filter = "";
   private sort: SortState = { sort: "name", descending: false };
   private loaded = 0;
   private inFlight: AbortController | null = null;
@@ -51,9 +68,11 @@ export class App {
     byId("logout", HTMLButtonElement).addEventListener("click", () => void this.signOut());
     this.modulesButton.addEventListener("click", () => { this.toggleModules(); });
     this.input.addEventListener("focus", () => { this.toggleModules(false); });
-    for (const th of document.querySelectorAll<HTMLElement>("th[data-sort]")) {
-      th.addEventListener("click", () => { this.sortBy(th); });
-    }
+    this.renderHead();
+    this.renderFilters();
+    const help = byId("help", HTMLDialogElement);
+    byId("help-button", HTMLButtonElement).addEventListener("click", () => { help.showModal(); });
+    document.addEventListener("click", () => { this.columnMenu.hidden = true; });
     document.addEventListener("keydown", (e) => {
       if (e.key === "/" && document.activeElement !== this.input && !this.loginView.contains(document.activeElement)) {
         e.preventDefault();
@@ -117,20 +136,81 @@ export class App {
     this.showLogin();
   }
 
-  private sortBy(th: HTMLElement): void {
-    const clicked = th.dataset.sort;
-    if (clicked !== "name" && clicked !== "size" && clicked !== "date_modified") return;
+  private sortBy(clicked: api.Sort): void {
     this.sort = nextSort(this.sort, clicked);
-    for (const h of document.querySelectorAll<HTMLElement>("th[data-sort]")) {
-      h.removeAttribute("aria-sort");
-    }
-    th.setAttribute("aria-sort", this.sort.descending ? "descending" : "ascending");
+    this.renderHead();
     void this.run(false);
+  }
+
+  /** Column headers: click sorts, right-click picks columns. */
+  private renderHead(): void {
+    this.head.replaceChildren(
+      ...this.visible.flatMap((key) => {
+        const col = COLUMNS.find((c) => c.key === key);
+        if (!col) return [];
+        const th = el("th", col.label, col.cls);
+        const sort = col.sort;
+        if (sort) {
+          th.dataset.sort = sort;
+          th.addEventListener("click", () => { this.sortBy(sort); });
+          if (this.sort.sort === sort) th.setAttribute("aria-sort", this.sort.descending ? "descending" : "ascending");
+        }
+        th.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          this.showColumnMenu(e.clientX, e.clientY);
+        });
+        return [th];
+      }),
+    );
+  }
+
+  private showColumnMenu(x: number, y: number): void {
+    this.columnMenu.replaceChildren(
+      ...COLUMNS.map((col) => {
+        const item = el("label", "", "menu-item");
+        const box = el("input");
+        box.type = "checkbox";
+        box.checked = this.visible.includes(col.key);
+        box.disabled = col.key === "name";
+        box.addEventListener("change", () => {
+          this.visible = toggle(this.visible, col.key);
+          saveVisible(this.visible);
+          this.renderHead();
+          void this.run(false);
+        });
+        item.append(box, el("span", col.label));
+        return item;
+      }),
+    );
+    this.columnMenu.style.left = `${String(x)}px`;
+    this.columnMenu.style.top = `${String(y)}px`;
+    this.columnMenu.hidden = false;
+    this.columnMenu.addEventListener("click", (e) => { e.stopPropagation(); }, { once: true });
+  }
+
+  private renderFilters(): void {
+    const list = byId("filters", HTMLUListElement);
+    list.replaceChildren(
+      ...FILTERS.map(([label, prefix]) => {
+        const li = el("li", label, prefix === this.filter ? "active" : "");
+        li.tabIndex = 0;
+        const pick = (): void => {
+          this.filter = prefix;
+          this.renderFilters();
+          void this.run(false);
+        };
+        li.addEventListener("click", pick);
+        li.addEventListener("keydown", (e) => { if (e.key === "Enter") pick(); });
+        return li;
+      }),
+    );
   }
 
   /** Runs the current query; `append` loads the next page. Older requests are cancelled. */
   private async run(append: boolean): Promise<void> {
-    const query = this.input.value.trim();
+    const typed = this.input.value.trim();
+    // The sidebar Filter narrows the typed Query (AND is the loosest operator).
+    const query = `${this.filter} ${typed}`.trim();
     this.inFlight?.abort();
     const ctl = new AbortController();
     this.inFlight = ctl;
@@ -145,6 +225,7 @@ export class App {
       if (!append) this.selected.textContent = "";
       if (res.matched) {
         const text = statusText(query, res.matched, res.indexed);
+        this.status.classList.remove("error");
         this.status.textContent = text.count;
         this.totalSize.textContent = text.size;
       } else {
@@ -155,8 +236,15 @@ export class App {
       this.more.hidden = this.loaded >= res.total;
     } catch (e) {
       if (ctl.signal.aborted) return;
-      if (e instanceof api.UnauthorizedError) this.showLogin();
-      else this.status.textContent = e instanceof Error ? e.message : "search failed";
+      if (e instanceof api.UnauthorizedError) {
+        this.showLogin();
+        return;
+      }
+      this.rows.replaceChildren();
+      this.totalSize.textContent = "";
+      this.more.hidden = true;
+      this.status.classList.add("error");
+      this.status.textContent = e instanceof Error ? e.message : "search failed";
     }
   }
 
@@ -176,18 +264,16 @@ export class App {
   private row(hit: api.SearchHit): HTMLTableRowElement {
     const tr = el("tr", "", hit.availability === "offline" ? "offline" : "");
     if (hit.availability === "offline") tr.title = `${hit.device} is offline: shown from the last sync`;
-    const name = el("td", "", "name");
-    name.append(el("span", hit.folder ? "📁" : "📄", "icon"), el("span", hit.name));
-    const path = el("td", fullPath(hit), "path");
-    path.title = fullPath(hit);
     tr.addEventListener("click", () => { this.select(tr, hit); });
-    tr.append(
-      name,
-      path,
-      el("td", hit.device, "device"),
-      el("td", formatSize(hit.size, hit.folder), "size"),
-      el("td", formatDate(hit.date_modified_ns), "date"),
-    );
+    for (const key of this.visible) {
+      const col = COLUMNS.find((c) => c.key === key);
+      if (!col) continue;
+      const td = el("td", "", col.cls);
+      if (key === "name") td.append(el("span", hit.folder ? "📁" : "📄", "icon"), el("span", hit.name));
+      else td.textContent = col.text(hit);
+      if (key === "path") td.title = fullPath(hit);
+      tr.append(td);
+    }
     return tr;
   }
 }

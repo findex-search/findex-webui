@@ -62,3 +62,9 @@ export function statusText(
   }
   return { count, size };
 }
+
+/** Lowercase extension without the dot ("" for none or dotfiles like `.bashrc`). */
+export function extension(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+}

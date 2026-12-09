@@ -45,6 +45,14 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/** The server couldn't run the Query (unsupported Filter, bad value); `message` says why. */
+export class QueryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "QueryError";
+  }
+}
+
 function isSearchResponse(v: unknown): v is SearchResponse {
   if (typeof v !== "object" || v === null) return false;
   const r = v as Record<string, unknown>;
@@ -68,6 +76,11 @@ export async function search(req: SearchRequest, signal: AbortSignal): Promise<S
     signal,
   });
   if (res.status === 401) throw new UnauthorizedError();
+  if (res.status === 400) {
+    const err: unknown = await res.json().catch(() => null);
+    const msg = typeof err === "object" && err !== null ? (err as Record<string, unknown>).error : null;
+    throw new QueryError(typeof msg === "string" ? msg : "invalid search");
+  }
   if (!res.ok) throw new Error(`search failed: HTTP ${String(res.status)}`);
   const body: unknown = await res.json();
   if (!isSearchResponse(body)) throw new Error("search failed: unexpected response");

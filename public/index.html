@@ -19,23 +19,57 @@
     <main id="search" hidden>
       <header>
         <input id="q" type="search" placeholder="Search files and folders on all your devices  ( / )" autocomplete="off" spellcheck="false" aria-label="Search" />
+        <button id="help-button" type="button" title="Search syntax">?</button>
         <button id="modules-button" type="button" hidden>Modules</button>
         <button id="logout" type="button">Log out</button>
       </header>
-      <section id="modules" hidden></section>
-      <table id="results">
-        <thead>
-          <tr>
-            <th data-sort="name" aria-sort="ascending">Name</th>
-            <th>Path</th>
-            <th>Device</th>
-            <th data-sort="size" class="size">Size</th>
-            <th data-sort="date_modified" class="date">Date modified</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <button id="more" type="button" hidden>Load more</button>
+      <div id="body">
+        <aside id="sidebar">
+          <h2>Filters</h2>
+          <ul id="filters"></ul>
+        </aside>
+        <div id="content">
+          <section id="modules" hidden></section>
+          <table id="results">
+            <thead><tr id="head"></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <button id="more" type="button" hidden>Load more</button>
+        </div>
+      </div>
+      <div id="column-menu" class="menu" role="menu" hidden></div>
+      <dialog id="help">
+        <h2>Search syntax</h2>
+        <p>findex understands the Everything app's syntax. Each line: what you type, what it finds.</p>
+        <table>
+          <tr><th colspan="2">Operators</th></tr>
+          <tr><td><code>a b</code></td><td>both (AND)</td></tr>
+          <tr><td><code>a|b</code></td><td>either (OR, binds tighter than AND)</td></tr>
+          <tr><td><code>!a</code></td><td>not</td></tr>
+          <tr><td><code>&lt;a|b&gt; c</code></td><td>grouping</td></tr>
+          <tr><td><code>"a b"</code></td><td>literal text with spaces or operators</td></tr>
+          <tr><th colspan="2">Wildcards</th></tr>
+          <tr><td><code>*.mp3</code></td><td><code>*</code> any text except <code>\</code>, <code>**</code> any text, <code>?</code> one character; matches the whole name</td></tr>
+          <tr><th colspan="2">Paths</th></tr>
+          <tr><td><code>\downloads\</code></td><td>text with <code>\</code> or <code>/</code> matches the full path</td></tr>
+          <tr><td><code>c:</code></td><td>on drive C:</td></tr>
+          <tr><td><code>parent:c:\users</code></td><td>directly in that folder; <code>location:</code> anywhere below a matching path</td></tr>
+          <tr><th colspan="2">Filters</th></tr>
+          <tr><td><code>ext:jpg;png</code></td><td>extension in the list</td></tr>
+          <tr><td><code>size:&gt;1gb</code> <code>size:10mb..50mb</code></td><td>size; constants <code>empty tiny small medium large huge gigantic</code></td></tr>
+          <tr><td><code>dm:today</code> <code>dm:&gt;2022</code> <code>dm:lastweek</code></td><td>date modified; also <code>yesterday thismonth past3days 2021-07..2022-06 july monday ytd</code></td></tr>
+          <tr><td><code>file:</code> <code>folder:</code></td><td>files or folders only</td></tr>
+          <tr><td><code>name: stem: depth: len: root: count:5</code></td><td>name part, name without extension, number of parents, name length, top level, limit</td></tr>
+          <tr><td><code>device:phone</code></td><td>on a Device (findex only)</td></tr>
+          <tr><td><code>audio: zip: doc: exe: image: video:</code></td><td>macros for common file types</td></tr>
+          <tr><th colspan="2">Modifiers (put in front of a term)</th></tr>
+          <tr><td><code>case: path: regex: ww: whole: startwith: endwith: prefix: suffix:</code></td><td>match case, full path, regular expression, whole words, whole name, start/end; <code>no</code> turns one off, <code>?case:</code> applies it to the whole Query</td></tr>
+          <tr><th colspan="2">Character entities</th></tr>
+          <tr><td><code>&amp;sp: &amp;vert: &amp;excl: &amp;lt: &amp;gt: &amp;quot: &amp;#65:</code></td><td>literal space, <code>|</code>, <code>!</code>, <code>&lt;</code>, <code>&gt;</code>, <code>"</code>, character by code</td></tr>
+        </table>
+        <p class="muted">Not yet: <code>content:</code>, media properties (<code>artist:</code> …), <code>attrib:</code>, <code>dupe:</code>, child counts, date created.</p>
+        <form method="dialog"><button>Close</button></form>
+      </dialog>
       <footer id="statusbar">
         <span id="status" aria-live="polite"></span>
         <span id="selected"></span>
