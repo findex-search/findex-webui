@@ -41,6 +41,7 @@ input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; ba
 button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--hover); cursor: pointer; }
 header {
   position: sticky;
+  z-index: 3; /* above rows: offline rows (opacity) paint in their own layer */
   top: 0;
   display: flex;
   gap: 12px;
@@ -72,7 +73,7 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent); color: #
 tbody tr.selected td { color: #fff; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th, td { padding: 4px 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-th { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); font-weight: 600; user-select: none; }
+th { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); font-weight: 600; user-select: none; }
 th[data-sort] { cursor: pointer; }
 th[aria-sort="ascending"]::after { content: " ▲"; color: var(--accent); }
 th[aria-sort="descending"]::after { content: " ▼"; color: var(--accent); }
