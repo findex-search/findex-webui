@@ -184,6 +184,7 @@ code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .bar.full .fill { background: #dc2626; }
 .disk { position: relative; }
 .disk .smart { flex-basis: 100%; }
+.disk.device-total { margin: 4px 0 4px 22px; }
 .disk-card {
   display: none;
   position: absolute;

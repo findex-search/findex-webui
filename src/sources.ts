@@ -56,6 +56,8 @@ export class SourcesView {
       ),
     );
     details.append(summary);
+    const totals = deviceTotals(d);
+    if (totals !== null) details.append(capacityBar(totals.total, totals.free, " across all disks", "disk device-total"));
     const vols = el("ul");
     for (const v of d.volumes) {
       const row = el("li", "", v.hidden ? "volume hidden-volume" : "volume");
@@ -167,18 +169,44 @@ export function diskFields(d: api.DiskInfo, lastSynced: number | null): [string,
   return rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== "");
 }
 
+/** Capacity and free space over a Device's disks, each disk counted once even when several
+ * Volumes sit on it; null when no Volume reported its disk. */
+export function deviceTotals(d: api.SourceDevice): { total: number; free: number } | null {
+  const seen = new Set<string>();
+  let total = 0;
+  let free = 0;
+  for (const v of d.volumes) {
+    const t = v.disk?.total_bytes ?? 0;
+    const f = v.disk?.free_bytes ?? null;
+    if (t <= 0 || f === null) continue;
+    const key = v.disk?.device ?? `volume:${String(v.volume_id)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    total += t;
+    free += Math.min(f, t);
+  }
+  return total > 0 ? { total, free } : null;
+}
+
+/** A used-space bar with "X used · Y free of Z". */
+function capacityBar(total: number, free: number, suffix: string, cls: string): HTMLElement {
+  const box = el("div", "", cls);
+  const used = total - free;
+  const pct = Math.round((used / total) * 100);
+  const bar = el("div", "", pct >= 90 ? "bar full" : "bar");
+  const fill = el("div", "", "fill");
+  fill.style.width = `${String(pct)}%`;
+  bar.append(fill);
+  bar.title = `${String(pct)} % used`;
+  box.append(bar, el("span", `${formatSize(used, false) || "0 B"} used · ${formatSize(free, false) || "0 B"} free of ${formatSize(total, false)}${suffix}`, "muted"));
+  return box;
+}
+
 /** Capacity bar and the disk's facts under a Volume row. */
 function diskDetails(d: api.DiskInfo, lastSynced: number | null): HTMLElement {
   const box = el("div", "", "disk");
   if (d.total_bytes !== null && d.free_bytes !== null && d.total_bytes > 0) {
-    const used = d.total_bytes - d.free_bytes;
-    const pct = Math.round((used / d.total_bytes) * 100);
-    const bar = el("div", "", pct >= 90 ? "bar full" : "bar");
-    const fill = el("div", "", "fill");
-    fill.style.width = `${String(pct)}%`;
-    bar.append(fill);
-    bar.title = `${String(pct)} % used`;
-    box.append(bar, el("span", `${formatSize(d.free_bytes, false)} free of ${formatSize(d.total_bytes, false)}`, "muted"));
+    box.append(...capacityBar(d.total_bytes, d.free_bytes, "", "disk").childNodes);
   }
   const facts = diskFacts(d);
   if (facts.length > 0) box.append(el("span", facts.join(" · "), "muted"));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { thumbnailUrl, type SearchHit, type SourceVolume } from "./api";
-import { bitrate, diskFacts, diskFields, smartLine, stateText, usbSpeed, volumeLabel } from "./sources";
+import { bitrate, deviceTotals, diskFacts, diskFields, smartLine, stateText, usbSpeed, volumeLabel } from "./sources";
 import { hasThumbnail } from "./views";
 
 const hit = (name: string, extra: Partial<SearchHit> = {}): SearchHit => ({
@@ -73,6 +73,29 @@ describe("SMART", () => {
   });
   it("lists the serial in the labelled details", () => {
     expect(diskFields(disk, null)).toContainEqual(["Serial number", "S123"]);
+  });
+});
+
+describe("device totals", () => {
+  const base = {
+    label: null, model: null, serial: null, bus: null, usb_speed_mbps: null, port: null,
+    removable: false, rotational: null, health: null, temperature_c: null, firmware: null,
+    power_on_hours: null, power_cycles: null, wear_percent: null, bad_sectors: null,
+  };
+  const vol = (id: number, device: string | null, total: number | null, free: number | null) => ({
+    volume_id: id, mount_point: "/", filesystem: null, last_seq: 0, items: 0, folders: 0, size: 0,
+    hidden: false, volume_path: null, index_roots: [], last_synced_ns: null,
+    disk: { ...base, device, total_bytes: total, free_bytes: free },
+  });
+  const dev = (volumes: ReturnType<typeof vol>[]) => ({
+    id: 1, name: "nas", owner: "alex", availability: "online" as const, state: "online" as const,
+    rate_bps: null, revoked: false, created_ns: 0, last_seen_ns: null, last_synced_ns: null, volumes,
+  });
+  it("sums each disk once", () => {
+    expect(deviceTotals(dev([vol(1, "/dev/sda", 100, 40), vol(2, "/dev/sda", 100, 40), vol(3, "/dev/sdb", 50, 10), vol(4, null, null, null)]))).toEqual({ total: 150, free: 50 });
+  });
+  it("is null without disk details", () => {
+    expect(deviceTotals(dev([vol(1, null, null, null)]))).toBeNull();
   });
 });
 
