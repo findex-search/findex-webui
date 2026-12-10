@@ -71,6 +71,9 @@ export class App {
   private readonly grid = byId("grid", HTMLDivElement);
   private readonly viewButton = byId("view-button", HTMLButtonElement);
   private view: View = loadView();
+  /** Results on screen in order, for keyboard navigation. */
+  private items: { el: HTMLElement; hit: api.SearchHit }[] = [];
+  private current = -1;
   private visible = loadVisible();
   private filter = "";
   /** The Folders pane's choice (`device:` / `location:`), or "". */
@@ -121,7 +124,9 @@ export class App {
       if (e.key === "/" && document.activeElement !== this.input && !this.loginView.contains(document.activeElement)) {
         e.preventDefault();
         this.input.focus();
+        return;
       }
+      this.onKey(e);
     });
     this.showSearch();
   }
@@ -418,20 +423,22 @@ export class App {
       if (!append) {
         this.rows.replaceChildren();
         this.grid.replaceChildren();
+        this.items = [];
+        this.current = -1;
       }
-      if (this.view === "thumbnails") {
-        this.grid.append(
-          ...res.results.map((hit) =>
-            tile(hit, {
-              select: (t) => { this.select(t, hit); },
-              open: () => { this.open(hit); },
-              menu: (x, y) => { this.showResultMenu(x, y, hit); },
-            }),
-          ),
-        );
-      } else {
-        this.rows.append(...res.results.map((hit) => this.row(hit)));
-      }
+      const made = res.results.map((hit) => ({
+        el:
+          this.view === "thumbnails"
+            ? tile(hit, {
+                select: (t) => { this.select(t, hit); },
+                open: () => { this.open(hit); },
+                menu: (x, y) => { this.showResultMenu(x, y, hit); },
+              })
+            : this.row(hit),
+        hit,
+      }));
+      this.items.push(...made);
+      (this.view === "thumbnails" ? this.grid : this.rows).append(...made.map((m) => m.el));
       this.loaded = offset + res.results.length;
       const ms = Math.round(performance.now() - started);
       if (!append) this.selected.textContent = "";
@@ -464,11 +471,60 @@ export class App {
     }
   }
 
+  /** Keyboard in the results, like the Everything app: arrows move the selection (also from the
+   * search box), Enter opens, Ctrl+C copies the full path, Esc closes the menu. */
+  private onKey(e: KeyboardEvent): void {
+    if (e.key === "Escape") {
+      this.columnMenu.hidden = true;
+      return;
+    }
+    if (this.items.length === 0 || !this.loginView.hidden || !this.settingsRoot.hidden) return;
+    const inInput = document.activeElement === this.input;
+    const grid = this.view === "thumbnails";
+    const perRow = grid ? Math.max(1, getComputedStyle(this.grid).gridTemplateColumns.split(" ").length) : 1;
+    const step: Record<string, number> = { ArrowDown: perRow, ArrowUp: -perRow, PageDown: 10 * perRow, PageUp: -10 * perRow };
+    if (grid && !inInput) Object.assign(step, { ArrowRight: 1, ArrowLeft: -1 });
+    const by = step[e.key];
+    if (by !== undefined) {
+      // From the search box only Down (and Page Down) enter the results.
+      if (inInput && this.current < 0 && by < 0) return;
+      e.preventDefault();
+      const next = Math.min(this.items.length - 1, Math.max(0, this.current < 0 ? 0 : this.current + by));
+      const item = this.items[next];
+      if (item) {
+        this.select(item.el, item.hit);
+        item.el.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    const picked = this.items[this.current];
+    if (!picked) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      this.open(picked.hit);
+    } else if (e.key === "c" && (e.ctrlKey || e.metaKey) && !inInput && (window.getSelection()?.toString() ?? "") === "") {
+      e.preventDefault();
+      this.copy(fullPath(picked.hit));
+    }
+  }
+
+  private copy(text: string): void {
+    void navigator.clipboard.writeText(text).then(
+      () => { this.status.textContent = `Copied ${text}`; },
+      () => { this.status.textContent = "Copying isn't allowed here"; },
+    );
+  }
+
+  /** Lists a folder's contents: searches for everything under `path`. */
+  private browse(path: string): void {
+    this.input.value = `"${path}${path.includes("\\") ? "\\" : "/"}"`;
+    void this.run(false);
+  }
+
   /** Opens a File from its Device in a new tab (preview or download, as the Server decides). */
   private open(hit: api.SearchHit, download = false): void {
     if (hit.folder) {
-      this.input.value = `"${fullPath(hit)}${fullPath(hit).includes("\\") ? "\\" : "/"}"`;
-      void this.run(false);
+      this.browse(fullPath(hit));
       return;
     }
     if (hit.availability === "offline") {
@@ -490,18 +546,15 @@ export class App {
       });
       return b;
     };
-    const copy = (text: string): void => {
-      void navigator.clipboard.writeText(text).then(
-        () => { this.status.textContent = `Copied ${text}`; },
-        () => { this.status.textContent = "Copying isn't allowed here"; },
-      );
-    };
+    const copy = (text: string): void => { this.copy(text); };
     const offline = hit.availability === "offline";
     const guid = volumePath(hit);
     this.columnMenu.replaceChildren(
       item(hit.folder ? "Open folder" : "Open", () => { this.open(hit); }, !hit.folder && offline),
       ...(hit.folder ? [] : [item("Download", () => { this.open(hit, true); }, offline)]),
+      item("Open containing folder", () => { this.browse(hit.parent_path); }, hit.parent_path === ""),
       item("Copy full path", () => { copy(fullPath(hit)); }),
+      item("Copy folder path", () => { copy(hit.parent_path); }, hit.parent_path === ""),
       ...(guid === null ? [] : [item("Copy volume GUID path", () => { copy(guid); })]),
       item("Copy name", () => { copy(hit.name); }),
     );
@@ -517,6 +570,7 @@ export class App {
       r.classList.remove("selected");
     }
     item.classList.add("selected");
+    this.current = this.items.findIndex((i) => i.el === item);
     const parts = [
       hit.folder ? "" : `Size: ${formatSize(hit.size, false)}`,
       hit.date_modified_ns === null ? "" : `Date modified: ${formatDate(hit.date_modified_ns)}`,
