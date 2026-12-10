@@ -75,6 +75,7 @@
           <tr><td><code>dm:today</code> <code>dm:&gt;2022</code> <code>dm:lastweek</code></td><td>date modified; also <code>yesterday thismonth past3days 2021-07..2022-06 july monday ytd</code></td></tr>
           <tr><td><code>file:</code> <code>folder:</code></td><td>files or folders only</td></tr>
           <tr><td><code>name: stem: depth: len: root: count:5</code></td><td>name part, name without extension, number of parents, name length, top level, limit</td></tr>
+          <tr><td><code>child:*.jpg childcount:&gt;10 empty: dupe:</code></td><td>folders containing a match, by number of children (also <code>childfilecount:</code>, <code>childfoldercount:</code>), empty folders, names that occur more than once</td></tr>
           <tr><td><code>device:phone</code></td><td>on a Device (findex only)</td></tr>
           <tr><td><code>audio: zip: doc: exe: image: video:</code></td><td>macros for common file types</td></tr>
           <tr><th colspan="2">Modifiers (put in front of a term)</th></tr>
@@ -82,7 +83,7 @@
           <tr><th colspan="2">Character entities</th></tr>
           <tr><td><code>&amp;sp: &amp;vert: &amp;excl: &amp;lt: &amp;gt: &amp;quot: &amp;#65:</code></td><td>literal space, <code>|</code>, <code>!</code>, <code>&lt;</code>, <code>&gt;</code>, <code>"</code>, character by code</td></tr>
         </table>
-        <p class="muted">Not yet: <code>content:</code>, media properties (<code>artist:</code> …), <code>attrib:</code>, <code>dupe:</code>, child counts, date created.</p>
+        <p class="muted">Not yet: <code>content:</code>, media properties (<code>artist:</code> …), <code>attrib:</code>, date created.</p>
         <form method="dialog"><button>Close</button></form>
       </dialog>
       <footer id="statusbar">
