@@ -65,6 +65,7 @@ export function formatProp(key: string, p: PropertyValue): string {
   if (key.endsWith("_pct")) return `${num(v)} %`;
   if (key.endsWith("_mbps")) return `${num(v)} Mbit/s`;
   if (key.endsWith("_rpm")) return `${num(v)} rpm`;
+  if (key.endsWith("_w")) return `${num(v)} W`;
   if (key === "fs.serial") return v.toString(16).toUpperCase().padStart(8, "0").replace(/(.{4})$/, "-$1");
   return num(v);
 }

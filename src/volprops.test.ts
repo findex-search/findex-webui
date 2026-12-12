@@ -29,6 +29,7 @@ describe("Volume Properties", () => {
 
   it("formats units from the key suffix", () => {
     expect(formatProp("smart.temperature_c", { type: "float", value: 40.9 })).toBe(`${(40.9).toLocaleString()} °C`);
+    expect(formatProp("nvme.max_power_w", { type: "float", value: 8.5 })).toBe(`${(8.5).toLocaleString()} W`);
     expect(formatProp("nvme.percentage_used_pct", { type: "int", value: 4 })).toBe("4 %");
     expect(formatProp("partition.free_bytes", { type: "int", value: 2048 })).toBe(`2.0 KB (${(2048).toLocaleString()} bytes)`);
     expect(formatProp("disk.trim", { type: "flag", value: true })).toBe("Yes");

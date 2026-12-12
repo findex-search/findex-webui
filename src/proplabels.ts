@@ -13,7 +13,7 @@ const enumKeys = new Set(table.enum_keys);
 const freeText = new Set(table.free_text);
 
 /** Unit suffixes, stripped from generic labels (the value carries the unit). */
-const UNIT_SUFFIXES = ["_bytes", "_c", "_pct", "_hours", "_minutes", "_count", "_at", "_mbps", "_rpm"];
+const UNIT_SUFFIXES = ["_bytes", "_c", "_pct", "_hours", "_minutes", "_count", "_at", "_mbps", "_rpm", "_w"];
 
 const word = (w: string): string => acronyms[w.toLowerCase()] ?? w;
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
