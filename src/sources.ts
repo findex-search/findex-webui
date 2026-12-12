@@ -27,7 +27,7 @@ export class SourcesView {
       const { admin, devices } = await api.sources();
       const intro = admin ? "All Devices of all Users." : "Your Devices.";
       this.root.replaceChildren(
-        el("p", `${intro} "In search" hides a Volume from everyone's search; its Entries stay. What gets indexed is chosen on the Device itself (the Android app's Sync tab, the Agent's command line). Open a Volume's Properties for everything its Agent reports about the partition, filesystem and disk.`, "muted"),
+        el("p", `${intro} "In search" hides a Volume from everyone's search; its Entries stay. What gets indexed is chosen on the Device itself (the Android app's Sync tab, the Agent's command line). Open a Volume's Properties for everything its Agent reports about the partition, filesystem and disk. "Forget…" removes a stale Volume (a removed disk, an old phone id) from the Server; one its Device still syncs comes back.`, "muted"),
       );
       if (devices.length === 0) this.root.append(el("p", "No Devices enrolled yet.", "muted"));
       const tree = el("ul", "", "tree");
@@ -84,6 +84,21 @@ export class SourcesView {
           });
       });
       toggle.append(box, el("span", " In search"));
+      const forget = el("button", "Forget…", "pill");
+      forget.type = "button";
+      forget.title = "Remove this Volume and its Entries from the Server";
+      forget.addEventListener("click", () => {
+        if (!window.confirm(forgetPrompt(d.name, v))) return;
+        forget.disabled = true;
+        api
+          .forgetVolume(d.id, v.volume_id)
+          .then(() => this.show())
+          .catch((e: unknown) => {
+            forget.disabled = false;
+            if (e instanceof api.UnauthorizedError) this.onUnauthorized();
+            else window.alert(e instanceof Error ? e.message : "failed");
+          });
+      });
       row.append(
         el("span", "💽", "icon"),
         el("span", volumeLabel(v), "mono"),
@@ -91,6 +106,7 @@ export class SourcesView {
         ...(v.filesystem ? [el("span", v.filesystem, "pill")] : []),
         el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
         toggle,
+        forget,
       );
       if (Object.keys(v.properties).length > 0) row.append(volumeDetails(v));
       vols.append(row);
@@ -100,6 +116,11 @@ export class SourcesView {
     li.append(details);
     return li;
   }
+}
+
+/** The confirm question before forgetting a Volume. */
+export function forgetPrompt(device: string, v: api.SourceVolume): string {
+  return `Forget "${volumeLabel(v)}" on ${device}?\n\n${n(v.items)} Entries and its Volume Properties are removed from the Server. If the Device still syncs this Volume, it comes back on its next sync.`;
 }
 
 /** What a Volume is called in Sources: its display name, the indexed folder(s), else the Mount Point. */

@@ -280,3 +280,16 @@ export async function setVolumeHidden(deviceId: number, volumeId: number, hidden
   if (res.status === 401) throw new UnauthorizedError();
   if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
 }
+
+/**
+ * Forgets a Volume (owner or admin): its Entries and Volume Properties leave the Server. An Agent
+ * that still announces the Volume brings it back on its next sync.
+ */
+export async function forgetVolume(deviceId: number, volumeId: number): Promise<void> {
+  const res = await fetch(`/api/v1/sources/${String(deviceId)}/${String(volumeId)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+  if (res.status === 401) throw new UnauthorizedError();
+  if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+}

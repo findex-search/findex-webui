@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { thumbnailUrl, type Properties, type SearchHit, type SourceVolume } from "./api";
-import { bitrate, deviceTotals, diskFacts, overviewRows, smartLine, stateText, usbSpeed, volumeLabel } from "./sources";
+import { bitrate, deviceTotals, diskFacts, forgetPrompt, overviewRows, smartLine, stateText, usbSpeed, volumeLabel } from "./sources";
 import { hasThumbnail } from "./views";
 
 const hit = (name: string, extra: Partial<SearchHit> = {}): SearchHit => ({
@@ -42,6 +42,13 @@ describe("Sources labels", () => {
     expect(volumeLabel(vol("C:\\", ["\\\\?\\C:\\"]))).toBe("C:\\");
     const named = { ...vol("G:\\", ["G:\\"]), properties: { "volume.display_name": { type: "text" as const, value: "Data (G:)" } } };
     expect(volumeLabel(named)).toBe("Data (G:)");
+  });
+
+  it("asks before forgetting a Volume, naming it and its Device", () => {
+    const q = forgetPrompt("phone", { ...vol("/storage", ["/storage/0F57-08D8"]), items: 1200 });
+    expect(q).toContain('Forget "/storage/0F57-08D8" on phone?');
+    expect(q).toContain(`${(1200).toLocaleString()} Entries`);
+    expect(q).toContain("comes back");
   });
 });
 
