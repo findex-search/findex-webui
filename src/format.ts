@@ -27,6 +27,7 @@ export function formatDate(ns: number | null, format: Intl.DateTimeFormat = date
 /** Full path of a Result, joined with the Device's own separator. */
 export function fullPath(hit: SearchHit): string {
   if (hit.parent_path === "") return hit.name;
+  if (/[\\/]$/.test(hit.parent_path)) return `${hit.parent_path}${hit.name}`;
   const sep = hit.parent_path.includes("\\") ? "\\" : "/";
   return `${hit.parent_path}${sep}${hit.name}`;
 }

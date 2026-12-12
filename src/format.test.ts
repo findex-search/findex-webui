@@ -40,6 +40,10 @@ describe("fullPath", () => {
     expect(fullPath(hit("/home/alex", "b"))).toBe("/home/alex/b");
     expect(fullPath(hit("", "root.txt"))).toBe("root.txt");
   });
+  it("adds no separator when the parent ends with one", () => {
+    expect(fullPath(hit("/", "usr"))).toBe("/usr");
+    expect(fullPath(hit("C:\\", "a.txt"))).toBe("C:\\a.txt");
+  });
 });
 
 describe("nextSort", () => {
