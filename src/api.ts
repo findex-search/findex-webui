@@ -228,35 +228,21 @@ export interface SourceVolume {
   volume_path: string | null;
   /** The folders indexed on this Volume (an SD card's own folder, not just its Mount Point). */
   index_roots: string[];
-  /** Capacity and hardware as the Agent reported them (fields it can't see are null). */
-  disk: DiskInfo | null;
+  /** Volume Properties as the Agent reported them (docs/volume-properties.md); absent keys are
+   *  unknown. */
+  properties: Properties;
   /** When the Server last applied a Batch for this Volume. */
   last_synced_ns: number | null;
 }
 
-export interface DiskInfo {
-  label: string | null;
-  total_bytes: number | null;
-  free_bytes: number | null;
-  model: string | null;
-  /** Admins only. */
-  serial: string | null;
-  bus: string | null;
-  usb_speed_mbps: number | null;
-  port: string | null;
-  removable: boolean;
-  rotational: boolean | null;
-  health: string | null;
-  temperature_c: number | null;
-  device: string | null;
-  firmware: string | null;
-  power_on_hours: number | null;
-  power_cycles: number | null;
-  /** SSD wear: share of rated endurance used, in %. */
-  wear_percent: number | null;
-  /** Reallocated sectors (HDD/SATA SSD) or media errors (NVMe). */
-  bad_sectors: number | null;
-}
+/** One raw Volume Property value with its type (`time` is Unix ns). */
+export type PropertyValue =
+  | { type: "int" | "float" | "time"; value: number }
+  | { type: "text"; value: string }
+  | { type: "flag"; value: boolean };
+
+/** Volume Properties by key (`partition.free_bytes`, `smart.temperature_c` …). */
+export type Properties = Record<string, PropertyValue>;
 
 /** A Device with its owner and Volumes (`GET /api/v1/sources`). */
 export interface SourceDevice {

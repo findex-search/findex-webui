@@ -199,25 +199,23 @@ code { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .disk { position: relative; }
 .disk .smart { flex-basis: 100%; }
 .disk.device-total { margin: 4px 0 4px 22px; }
-.disk-card {
-  display: none;
-  position: absolute;
-  z-index: 20;
-  top: 100%;
-  left: 0;
-  margin: 4px 0 0;
-  padding: 10px 14px;
-  min-width: 320px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
-  grid-template-columns: max-content 1fr;
-  gap: 3px 14px;
-}
-.disk:hover .disk-card, .disk:focus-within .disk-card { display: grid; }
-.disk-card dt { color: var(--muted); }
-.disk-card dd { margin: 0; font-variant-numeric: tabular-nums; }
+.props { flex-basis: 100%; }
+.props > summary, .props-group > summary { cursor: pointer; color: var(--muted); }
+.props-overview { display: flex; gap: 16px; align-items: center; margin: 6px 0; }
+.props dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 4px 0 6px 16px; }
+.props dt { color: var(--muted); }
+.props dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.props-group { margin-left: 12px; }
+.ring { width: 96px; height: 96px; flex: none; }
+.ring circle { fill: none; stroke-width: 14; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.ring .track { stroke: var(--hover); }
+.ring .used { stroke: var(--accent); }
+.ring.full .used { stroke: #dc2626; }
+.ring text { fill: var(--fg); font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+.smart-table { border-collapse: collapse; margin: 4px 0 8px 16px; font-variant-numeric: tabular-nums; }
+.smart-table th, .smart-table td { padding: 2px 10px 2px 0; text-align: left; }
+.smart-table th { color: var(--muted); font-weight: 500; }
+.smart-table tr.error td { color: #dc2626; }
 .dot.syncing { background: #d97706; }
 .dot.sending { background: #2563eb; }
 #home { display: flex; align-items: center; gap: 8px; flex: none; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: 0.2px; }

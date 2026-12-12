@@ -3,6 +3,7 @@
 
 import * as api from "./api";
 import { formatDate, formatSize } from "./format";
+import { formatProp, groupProps, groupTitle, propFlag, propLabel, propNum, propText, smartAttribute } from "./volprops";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -25,7 +26,7 @@ export class SourcesView {
       const { admin, devices } = await api.sources();
       const intro = admin ? "All Devices of all Users." : "Your Devices.";
       this.root.replaceChildren(
-        el("p", `${intro} "In search" hides a Volume from everyone's search; its Entries stay. What gets indexed is chosen on the Device itself (the Android app's Sync tab, the Agent's command line). Disk details (model, serial, free space, health) come once the Agents report them.`, "muted"),
+        el("p", `${intro} "In search" hides a Volume from everyone's search; its Entries stay. What gets indexed is chosen on the Device itself (the Android app's Sync tab, the Agent's command line). Open a Volume's Properties for everything its Agent reports about the partition, filesystem and disk.`, "muted"),
       );
       if (devices.length === 0) this.root.append(el("p", "No Devices enrolled yet.", "muted"));
       const tree = el("ul", "", "tree");
@@ -90,7 +91,7 @@ export class SourcesView {
         el("span", `${n(v.items)} items (${n(v.folders)} folders) · ${formatSize(v.size, false) || "0 B"}`, "muted"),
         toggle,
       );
-      if (v.disk) row.append(diskDetails(v.disk, v.last_synced_ns));
+      if (Object.keys(v.properties).length > 0) row.append(volumeDetails(v));
       vols.append(row);
     }
     if (d.volumes.length === 0) vols.append(el("li", "No Volumes synced yet.", "muted"));
@@ -114,72 +115,70 @@ export function usbSpeed(mbps: number): string {
   return `${gen} (${mbps >= 1000 ? `${String(mbps / 1000)} Gbit/s` : `${String(mbps)} Mbit/s`})`;
 }
 
-/** One line of facts about a disk, e.g. "Samsung SSD 870 · SATA (ata3) · SSD · S/N …". */
-export function diskFacts(d: api.DiskInfo): string[] {
-  const bus = d.bus === null ? null : d.bus === "usb" && d.usb_speed_mbps !== null ? usbSpeed(d.usb_speed_mbps) : d.bus.toUpperCase();
+type Props = api.Properties;
+
+/** "USB 3.0 (5 Gbit/s)" or "SATA (ata3)" from `disk.bus`, `disk.usb_speed_mbps` and `disk.port`. */
+function busText(p: Props): string | null {
+  const bus = propText(p, "disk.bus");
+  if (bus === null) return null;
+  const mbps = propNum(p, "disk.usb_speed_mbps");
+  const name = bus === "usb" && mbps !== null ? usbSpeed(mbps) : bus.toUpperCase();
+  const port = propText(p, "disk.port");
+  return port === null ? name : `${name} (${port})`;
+}
+
+/** One line of facts about a disk, e.g. "“Data” · Samsung SSD 870 · SATA (ata3) · SSD". */
+export function diskFacts(p: Props): string[] {
+  const label = propText(p, "partition.label");
+  const rot = propFlag(p, "disk.rotational");
+  const temp = propNum(p, "disk.temperature_c");
   return [
-    d.label ? `“${d.label}”` : null,
-    d.model,
-    bus === null ? null : d.port ? `${bus} (${d.port})` : bus,
-    d.rotational === null ? null : d.rotational ? "HDD" : "SSD",
-    d.removable ? "removable" : null,
-    d.temperature_c === null ? null : `${String(d.temperature_c)} °C`,
+    label === null ? null : `“${label}”`,
+    propText(p, "disk.model"),
+    busText(p),
+    rot === null ? null : rot ? "HDD" : "SSD",
+    propFlag(p, "disk.removable") === true ? "removable" : null,
+    temp === null ? null : `${String(temp)} °C`,
   ].filter((x): x is string => x !== null && x !== "");
 }
 
 const when = (ns: number | null): string => (ns === null ? "never" : formatDate(ns));
 
+/** Reallocated sectors (ATA attribute 5) or NVMe media errors. */
+function badSectors(p: Props): number | null {
+  const key = Object.keys(p).find((k) => k.startsWith("smart.005_") && k.endsWith(".raw"));
+  return (key === undefined ? null : propNum(p, key)) ?? propNum(p, "nvme.media_errors_count");
+}
+
 /** The SMART line: "Health: OK · Hours: 41,000 · Cycles: 6,364 · Wear: 7 % · Bad sectors: 0". */
-export function smartLine(d: api.DiskInfo): string {
+export function smartLine(p: Props): string {
+  const passed = propFlag(p, "smart.passed");
+  const hours = propNum(p, "smart.power_on_hours") ?? propNum(p, "nvme.power_on_hours");
+  const cycles = propNum(p, "smart.power_cycle_count") ?? propNum(p, "nvme.power_cycles_count");
+  const wear = propNum(p, "nvme.percentage_used_pct");
+  const bad = badSectors(p);
   return [
-    d.health ? `Health: ${d.health === "ok" ? "OK" : d.health.toUpperCase()}` : null,
-    d.power_on_hours === null ? null : `Hours: ${n(d.power_on_hours)}`,
-    d.power_cycles === null ? null : `Cycles: ${n(d.power_cycles)}`,
-    d.wear_percent === null ? null : `Wear: ${String(d.wear_percent)} %`,
-    d.bad_sectors === null ? null : `Bad sectors: ${n(d.bad_sectors)}`,
-    d.temperature_c === null ? null : `Temp: ${String(d.temperature_c)} °C`,
+    passed === null ? null : `Health: ${passed ? "OK" : "FAILING"}`,
+    hours === null ? null : `Hours: ${n(hours)}`,
+    cycles === null ? null : `Cycles: ${n(cycles)}`,
+    wear === null ? null : `Wear: ${String(wear)} %`,
+    bad === null ? null : `Bad sectors: ${n(bad)}`,
   ]
     .filter((x): x is string => x !== null)
     .join(" · ");
 }
 
-/** Every known field with its label, for the hover card (the serial number only appears here). */
-export function diskFields(d: api.DiskInfo, lastSynced: number | null): [string, string][] {
-  const bus = d.bus === null ? null : d.bus === "usb" && d.usb_speed_mbps !== null ? usbSpeed(d.usb_speed_mbps) : d.bus.toUpperCase();
-  const rows: [string, string | null][] = [
-    ["Label", d.label],
-    ["Model", d.model],
-    ["Serial number", d.serial],
-    ["Firmware", d.firmware],
-    ["Connection", bus],
-    ["Port", d.port],
-    ["Type", d.rotational === null ? null : d.rotational ? "Hard disk (HDD)" : "Solid state (SSD)"],
-    ["Removable", d.removable ? "yes" : null],
-    ["Capacity", d.total_bytes === null ? null : formatSize(d.total_bytes, false)],
-    ["Free", d.free_bytes === null ? null : formatSize(d.free_bytes, false)],
-    ["Health", d.health === null ? null : d.health === "ok" ? "OK" : d.health],
-    ["Power-on hours", d.power_on_hours === null ? null : n(d.power_on_hours)],
-    ["Power cycles", d.power_cycles === null ? null : n(d.power_cycles)],
-    ["Wear", d.wear_percent === null ? null : `${String(d.wear_percent)} %`],
-    ["Bad sectors", d.bad_sectors === null ? null : n(d.bad_sectors)],
-    ["Temperature", d.temperature_c === null ? null : `${String(d.temperature_c)} °C`],
-    ["Device", d.device],
-    ["Last synced", lastSynced === null ? null : formatDate(lastSynced)],
-  ];
-  return rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== "");
-}
-
 /** Capacity and free space over a Device's disks, each disk counted once even when several
- * Volumes sit on it; null when no Volume reported its disk. */
+ * Volumes sit on it; null when no Volume reported its capacity. */
 export function deviceTotals(d: api.SourceDevice): { total: number; free: number } | null {
   const seen = new Set<string>();
   let total = 0;
   let free = 0;
   for (const v of d.volumes) {
-    const t = v.disk?.total_bytes ?? 0;
-    const f = v.disk?.free_bytes ?? null;
+    const t = propNum(v.properties, "partition.total_bytes") ?? 0;
+    const f = propNum(v.properties, "partition.free_bytes");
     if (t <= 0 || f === null) continue;
-    const key = v.disk?.device ?? `volume:${String(v.volume_id)}`;
+    const key = propText(v.properties, "partition.device") ?? propText(v.properties, "disk.device") ?? `volume:${String(v.volume_id)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     total += t;
@@ -202,21 +201,121 @@ function capacityBar(total: number, free: number, suffix: string, cls: string): 
   return box;
 }
 
-/** Capacity bar and the disk's facts under a Volume row. */
-function diskDetails(d: api.DiskInfo, lastSynced: number | null): HTMLElement {
-  const box = el("div", "", "disk");
-  if (d.total_bytes !== null && d.free_bytes !== null && d.total_bytes > 0) {
-    box.append(...capacityBar(d.total_bytes, d.free_bytes, "", "disk").childNodes);
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A used/free ring, like a drive's Properties dialog. */
+function ring(total: number, free: number): SVGSVGElement {
+  const used = Math.max(0, Math.min(1, (total - free) / total));
+  const r = 40;
+  const c = 2 * Math.PI * r;
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("class", used >= 0.9 ? "ring full" : "ring");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${String(Math.round(used * 100))} % used`);
+  for (const [cls, dash] of [["track", c], ["used", used * c]] as const) {
+    const circle = document.createElementNS(SVG, "circle");
+    circle.setAttribute("cx", "50");
+    circle.setAttribute("cy", "50");
+    circle.setAttribute("r", String(r));
+    circle.setAttribute("class", cls);
+    circle.setAttribute("stroke-dasharray", `${String(dash)} ${String(c)}`);
+    svg.append(circle);
   }
-  const facts = diskFacts(d);
+  const text = document.createElementNS(SVG, "text");
+  text.setAttribute("x", "50");
+  text.setAttribute("y", "50");
+  text.textContent = `${String(Math.round(used * 100))} %`;
+  svg.append(text);
+  return svg;
+}
+
+/** Overview rows, each only when its keys exist. */
+export function overviewRows(v: api.SourceVolume): [string, string][] {
+  const p = v.properties;
+  const total = propNum(p, "partition.total_bytes");
+  const free = propNum(p, "partition.free_bytes");
+  const rot = propFlag(p, "disk.rotational");
+  const kind = [rot === null ? null : rot ? "Hard disk (HDD)" : "Solid state (SSD)", busText(p)].filter((x) => x !== null).join(", ");
+  const fsVersion = propText(p, "fs.version");
+  const passed = propFlag(p, "smart.passed");
+  const temp = propNum(p, "disk.temperature_c");
+  const rows: [string, string | null][] = [
+    ["Used", total === null || free === null ? null : formatSize(total - free, false)],
+    ["Free", free === null ? null : formatSize(free, false)],
+    ["Capacity", total === null ? null : formatSize(total, false)],
+    ["Type", kind === "" ? null : kind],
+    ["Filesystem", v.filesystem === null ? null : fsVersion === null ? v.filesystem : `${v.filesystem} (${fsVersion})`],
+    ["Status", passed === null ? null : passed ? "Healthy (SMART passed)" : "Failing (SMART)"],
+    ["Temperature", temp === null ? null : `${String(temp)} °C`],
+    ["Last synced", v.last_synced_ns === null ? null : formatDate(v.last_synced_ns)],
+  ];
+  return rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== "");
+}
+
+/** Keys the overview shows, left out of the sections below it. */
+const OVERVIEW_KEYS = new Set(["partition.total_bytes", "partition.free_bytes"]);
+
+/** SMART attributes as one table: id and name, normalized, worst, threshold, raw. */
+function smartTable(rows: [string, api.PropertyValue][]): HTMLElement {
+  const table = el("table", "", "smart-table");
+  const head = el("tr");
+  for (const h of ["Attribute", "Value", "Worst", "Threshold", "Raw"]) head.append(el("th", h));
+  table.append(head);
+  const byId = new Map<number, { name: string; cells: Map<string, string> }>();
+  for (const [key, p] of rows) {
+    const a = smartAttribute(key);
+    if (a === null) continue;
+    const entry = byId.get(a.id) ?? { name: a.name, cells: new Map<string, string>() };
+    entry.cells.set(a.field, formatProp(key, p));
+    byId.set(a.id, entry);
+  }
+  for (const [id, { name, cells }] of byId) {
+    const tr = el("tr", "", cells.has("failed") ? "error" : "");
+    tr.append(el("td", `${String(id)} ${name}`));
+    for (const f of ["normalized", "worst", "threshold", "raw"]) tr.append(el("td", cells.get(f) ?? ""));
+    table.append(tr);
+  }
+  return table;
+}
+
+/** Capacity bar and the disk's facts under a Volume row, then its Properties (collapsed). */
+function volumeDetails(v: api.SourceVolume): HTMLElement {
+  const p = v.properties;
+  const box = el("div", "", "disk");
+  const total = propNum(p, "partition.total_bytes");
+  const free = propNum(p, "partition.free_bytes");
+  if (total !== null && free !== null && total > 0) box.append(...capacityBar(total, free, "", "disk").childNodes);
+  const facts = diskFacts(p);
   if (facts.length > 0) box.append(el("span", facts.join(" · "), "muted"));
-  const smart = smartLine(d);
-  if (smart !== "") box.append(el("span", smart, d.health === "failing" ? "smart error" : "smart muted"));
-  // Hover (or keyboard focus) shows every field with its label, serial number included.
-  const card = el("dl", "", "disk-card");
-  for (const [k, v] of diskFields(d, lastSynced)) card.append(el("dt", k), el("dd", v));
-  box.tabIndex = 0;
-  box.append(card);
+  const smart = smartLine(p);
+  if (smart !== "") box.append(el("span", smart, propFlag(p, "smart.passed") === false ? "smart error" : "smart muted"));
+
+  const props = el("details", "", "props");
+  props.append(el("summary", `Properties (${n(Object.keys(p).length)})`));
+  const overview = el("div", "", "props-overview");
+  if (total !== null && free !== null && total > 0) overview.append(ring(total, free));
+  const dl = el("dl");
+  for (const [k, val] of overviewRows(v)) dl.append(el("dt", k), el("dd", val));
+  overview.append(dl);
+  props.append(overview);
+  for (const [group, rows] of groupProps(p)) {
+    const shown = rows.filter(([k]) => !OVERVIEW_KEYS.has(k));
+    if (shown.length === 0) continue;
+    const section = el("details", "", "props-group");
+    section.append(el("summary", `${groupTitle(group)} (${n(shown.length)})`));
+    const plain = group === "smart" ? shown.filter(([k]) => smartAttribute(k) === null) : shown;
+    const list = el("dl");
+    for (const [key, val] of plain) {
+      const dt = el("dt", propLabel(key));
+      dt.title = key;
+      list.append(dt, el("dd", formatProp(key, val)));
+    }
+    section.append(list);
+    if (group === "smart" && plain.length < shown.length) section.append(smartTable(shown));
+    props.append(section);
+  }
+  box.append(props);
   return box;
 }
 
