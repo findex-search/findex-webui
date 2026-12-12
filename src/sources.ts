@@ -3,6 +3,7 @@
 
 import * as api from "./api";
 import { formatDate, formatSize } from "./format";
+import { displayName } from "./locations";
 import { formatProp, groupProps, groupTitle, propFlag, propLabel, propNum, propText, smartAttribute } from "./volprops";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] {
@@ -101,8 +102,10 @@ export class SourcesView {
   }
 }
 
-/** What a Volume is called in Sources: the indexed folder(s), else the Mount Point. */
+/** What a Volume is called in Sources: its display name, the indexed folder(s), else the Mount Point. */
 export function volumeLabel(v: api.SourceVolume): string {
+  const name = displayName(v);
+  if (name !== null) return name;
   // Windows Agents announce canonical paths; their `\\?\` prefix means nothing to people.
   const roots = v.index_roots.filter((r) => r !== "").map((r) => r.replace(/^\\\\\?\\/, ""));
   if (roots.length > 0) return roots.join(", ");

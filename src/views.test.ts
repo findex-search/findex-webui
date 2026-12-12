@@ -40,6 +40,8 @@ describe("Sources labels", () => {
     expect(volumeLabel(vol("/storage", ["/storage/0F57-08D8"]))).toBe("/storage/0F57-08D8");
     expect(volumeLabel(vol("C:\\", []))).toBe("C:\\");
     expect(volumeLabel(vol("C:\\", ["\\\\?\\C:\\"]))).toBe("C:\\");
+    const named = { ...vol("G:\\", ["G:\\"]), properties: { "volume.display_name": { type: "text" as const, value: "Data (G:)" } } };
+    expect(volumeLabel(named)).toBe("Data (G:)");
   });
 });
 
